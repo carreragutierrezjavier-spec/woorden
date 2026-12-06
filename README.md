@@ -1,45 +1,34 @@
 # Woorden
 
-## Versión 6 (diciembre de 2026)
-
-- **Perfiles y liga**: cada jugador entra con nombre y código. El progreso se guarda en el móvil y en la nube
-  (Supabase, tabla `woorden_players`, solo accesible por tres funciones: `woorden_join`, `woorden_save`, `woorden_league`).
-  La liga es semanal (lunes a domingo) y se calcula con los puntos de cada día. `js/net.js`.
-- **Escalera de cada palabra** (`wlevel`): se presenta → se elige entre cuatro → se reconoce (de oído o leyendo) → se escribe.
-  Cada acierto sube un peldaño y cada fallo baja uno; con dos fallos seguidos, o semanas sin verla, se vuelve a presentar.
-  **Dominada** = repasos ya espaciados y escrita bien dos días distintos (`it.tw`).
-- **Importancia**: `tools/make-tiers.py` clasifica cada palabra de 1 (imprescindible) a 7 (muy concreta) por frecuencia de uso
-  real; las nuevas salen en ese orden, como mucho 3 por ronda y unas 12–20 al día.
-- **Gramática**: casi siempre cuatro opciones; el hueco solo se escribe a veces cuando la regla ya está dominada.
-  Si una regla va mal, antes de preguntarla se repasa la teoría. Frases completas (`write`) y prueba semanal (`test`), en Practicar.
-- **La corrección no salta sola**, salvo al escribir bien algo que no trae regla, y en el Blitz.
-- **Apuntes** (`js/notes.js`): una ficha por regla con ejemplos, tabla de verbos, expresiones y diccionario.
-- Fuera: cofres, ruleta, tienda, azulejos y misiones.
-
-
 Neerlandés para hispanohablantes. App web instalable (funciona sin conexión).
 
 **Abrirla:** https://carreragutierrezjavier-spec.github.io/woorden/
 
-- **Rondas cortas** (8, 12 o 16 preguntas): repasos, palabras nuevas al azar de todos los temas, gramática y oído.
-- **Palabras nuevas**: primero se presentan (significado, ejemplo, audio) y unos pasos después se preguntan.
-  Lo que ya ha salido hoy no vuelve, salvo lo fallado (hasta tres veces). «Al azar» es el modo prueba: lo que no has visto se pregunta directamente.
-- **Repaso espaciado** con intervalos propios de cada palabra: lo fácil se espacia rápido, lo difícil vuelve antes.
-- **Vocabulario**: los sustantivos en 9 grupos grandes (arriba, lo menos hecho); verbos, adjetivos, palabras útiles y expresiones, cada uno en un bloque.
-- **Gramática en 5 bloques** (preposiciones; verbos; artículos, plurales y adjetivos; conectores y negación; orden de la frase).
-  Cada bloque mezcla sus reglas y da más peso a las que fallas. Una regla nueva se explica antes de la primera pregunta,
-  y al fallar se muestra la regla (en preposiciones, para qué se usa la correcta). En verbos: las formas, hebben/zijn con botones
-  y preguntas rápidas; un verbo nuevo se presenta antes de preguntarlo. Una regla está dominada con 9 de cada 10 en las últimas 20.
-- **Guía**: en Hoy y en Practicar, qué toca (tus errores, lo que llevas días sin tocar, lo que no has empezado).
-- **Escuchar**: frases para ordenar de oído, frases para entender, dictado, números y horas, pares de sonidos.
-- **Conversación**: charla con Lotte y la historia de Mateo (un capítulo nuevo cada día que se cumple el objetivo).
-- Cofres, ruleta, misiones, logros, azulejos con refranes y estadísticas.
+## Versión 7 (diciembre de 2026)
 
-El progreso se guarda solo en el dispositivo (Yo › Ajustes › Copia de seguridad).
+- **La ronda del día** tiene siempre la misma estructura (`planDaily` y `dailySteps` en `js/plan.js`):
+  5 palabras nuevas + 5 de repaso · 3 verbos, 3 países, 3 expresiones y 3 palabras útiles (en cada grupo, 1 nuevo + 2 de repaso) ·
+  la lección de gramática que toca (explicación y 5 preguntas) · unir parejas para acabar.
+  Si se acumulan repasos, entran menos nuevas y más repaso (siempre suman 10). **La racha se mantiene con 2 rondas al día.**
+- **Lo nuevo se presenta y se escribe**: sustantivos y adjetivos, dos veces (una mirando y otra de memoria); expresiones y palabras
+  útiles, una. Luego se pregunta con opciones y de oído; los días siguientes, escrito. Un verbo o país nuevo se escribe con las formas
+  delante y otra vez de memoria; si se falla, hay que escribirlo entero para seguir.
+- **Dominado = escrito bien tres días distintos** (`it.tw`, `NEED_TW`). Vale para todo. Los primeros repasos van seguidos (1, 2 y 4 días).
+- **De lo básico hacia arriba** (`js/content/zz-order.js`, `applyOrder` en `js/data-build.js`): los niveles 1 y 2 de palabras, y el orden de
+  verbos, países, expresiones y palabras útiles, están puestos a mano; del nivel 3 al 9, por frecuencia de uso (`tools/make-tiers.py`).
+  No se abre un nivel hasta acabar el anterior.
+- **Gramática por lecciones** (`js/content/les-*.js`): 32 lecciones en orden fijo, cada una sobre un solo contraste, con la regla, una tabla
+  español ↔ neerlandés y el error típico del hispanohablante. Las preguntas van de dos opciones (las que se confunden) a cuatro y a escritas;
+  tras cada respuesta, el porqué. Se aprueba con 8 de las últimas 10; las aprobadas vuelven espaciadas en la ronda del día.
+- **Practicar**: vocabulario por temas (3 nuevas + 7 de repaso, con el tema que toca arriba), verbos, países, expresiones, palabras útiles,
+  «Mis fallos» y el camino de lecciones. **Blitz** está en la pantalla de inicio. **La prueba de la semana** sale los domingos.
+- **Perfiles y liga**: cada jugador entra con nombre y código. El progreso se guarda en el móvil y en la nube
+  (Supabase, tabla `woorden_players`, solo accesible por tres funciones: `woorden_join`, `woorden_save`, `woorden_league`). `js/net.js`.
+- **Aspecto**: fondo blanco, siempre claro; el icono es la bandera de los Países Bajos.
 
 ## Añadir contenido
 Todo el contenido nuevo va en `js/content/`, con las funciones de `js/content/_init.js`
-(`addPrep`, `addGram`, `newGram`, `addPuz`, `addChat`, `addStory`, `addVocab`, `addVerbs`, `setPos`).
+(`addPrep`, `addGram`, `newGram`, `addPuz`, `addChat`, `addStory`, `addVocab`, `addVerbs`, `setPos`, `setCore`, `setOrder`, `addLesson`).
 - Errores de los textos corregidos: `js/content/mios.js` (`addGram('mios',[…])`).
 - Comprobar: `node tools/check-content.js [sección]`. Guía de calidad: `tools/BRIEF.md`.
 - Antes de publicar: `python3 tools/build.py`. Junta todo `js/content/` en `js/contenido.js` (lo que carga la página; no se edita a mano) y sube la versión.
@@ -49,11 +38,12 @@ Todo el contenido nuevo va en `js/content/`, con las funciones de `js/content/_i
 |---|---|
 | `index.html`, `css/app.css` | La página y su aspecto |
 | `js/data-*.js`, `js/content/*.js` | Contenido |
-| `js/data-build.js` | Une el contenido: temas, grupos, destrezas y ejercicios generados |
+| `js/data-build.js` | Une el contenido: temas, grupos, orden por importancia y lecciones |
 | `js/core.js` | Estado guardado, repaso espaciado, voz y sonido |
-| `js/game.js` | XP, stroopwafels, misiones, logros, cofres, ruleta, tienda |
+| `js/game.js` | Puntos, logros y avisos |
 | `js/play.js` | Los tipos de ejercicio y el final de la ronda |
 | `js/plan.js` | Qué sale en cada ronda |
-| `js/story.js` | La historia por capítulos |
-| `js/ui.js` | Las pantallas: Hoy, Practicar, Diccionario, Yo |
+| `js/net.js` | Perfil, copia en la nube y liga |
+| `js/notes.js` | Apuntes: lecciones, preposiciones, tabla de verbos |
+| `js/ui.js` | Las pantallas: Hoy, Practicar, Liga y el perfil |
 | `sw.js`, `manifest.webmanifest`, `icons/`, `fonts/` | Instalación y modo sin conexión |

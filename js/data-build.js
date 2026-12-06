@@ -258,3 +258,60 @@ const GEN={
     return {q,a:sup,o:[a[3],'meest '+a[1],a[1]],es:(n.fem?'Esta es la ':'Este es el ')+n.esN+' más '+esAdj+' que tengo.',tip:'Superlativo: -st, y delante del sustantivo con -e: de grootste fiets, het mooiste huis.',sk:'compar',k:'gen:sup:'+q};
   }
 };
+
+/* ---------- orden por importancia ---------- */
+/* Niveles de las palabras: 1 y 2 puestos a mano (lo imprescindible y el día a día); del 3 al 9, por frecuencia de uso.
+   Dentro de un nivel, el orden es fijo: las cinco de cada ronda son del mismo tema. */
+let WSEQ=[], ESEQ=[], USEQ=[], VSEQ=[], CSEQ=[], KW={};
+function applyOrder(all){
+  const idx={}, thOrd={};
+  TKEYS.forEach((k,i)=>{ thOrd[k]=i; });
+  KW={};
+  all.forEach(w=>{
+    const f=w.nl.split('|')[0]; (idx[f]=idx[f]||[]).push(w); KW[w.k]=w;
+    if(w.lv0==null) w.lv0=w.lv;
+    w.lv=w.mine?1:Math.min(9,w.lv0+2); w.ord=1e6+(thOrd[w.th]||0)*1000+(w.i||0);
+    if(w.th==='emails') w.lv=9;                                /* el registro formal, lo último */
+  });
+  const put=(list,groups,level)=>list.forEach((nl,i)=>{ const w=(idx[nl]||[]).find(x=>groups.includes(x.g)); if(w){ w.lv=level; w.ord=i; } });
+  put(CORE[1],['sust','adj'],1); put(CORE[2],['sust','adj'],2);
+  put(ORDER.expr,['expr'],1); put(ORDER.util,['util'],1);
+  const seq=gs=>all.filter(w=>gs.includes(w.g)).sort((a,b)=>a.lv-b.lv||a.ord-b.ord);
+  WSEQ=seq(['sust','adj']); ESEQ=seq(['expr']); USEQ=seq(['util']);
+  const rank=(list,order,keyFn)=>{ const o={}; order.forEach((x,i)=>{ o[x]=i; }); return list.map((x,i)=>[x,o[keyFn(x)]!=null?o[keyFn(x)]:1000+i]).sort((a,b)=>a[1]-b[1]).map(x=>x[0]); };
+  VSEQ=rank(VERBS,ORDER.verbs,v=>v[0]);
+  CSEQ=rank(LANDEN,ORDER.landen,c=>c[1].split('|')[0]);
+}
+
+/* ---------- lecciones de gramática ---------- */
+/* cada lección junta sus frases: las escritas a mano y las del banco que tratan justo ese contraste.
+   Las opciones falsas son siempre las que se confunden con la buena, nunca palabras al azar. */
+const LES={}, LKEYS=[];
+const likeCase=(x,a)=>/^[A-ZÀ-Ý]/.test(a)?x.charAt(0).toUpperCase()+x.slice(1):x.toLowerCase();
+LESSONS.forEach(L=>{
+  const pool=[], seen_=new Set();
+  const others=a=>(L.opts||[]).filter(x=>x.toLowerCase()!==a.toLowerCase()).map(x=>likeCase(x,a));
+  const add=(q,a,es,o,why,k,auto)=>{
+    if(seen_.has(q)) return; seen_.add(q);
+    if(L.conf&&L.conf[a.toLowerCase()]) o=[likeCase(L.conf[a.toLowerCase()],a)];
+    o=o.filter((x,i)=>x&&x!==a&&o.indexOf(x)===i);
+    if(o.length) pool.push({q,a,es,o,why:why||'',les:L.id,k,auto:!!auto});
+  };
+  (L.items||[]).forEach(r=>{
+    let why=r[4]||''; if(why&&L.why&&L.why[why]) why=L.why[why];
+    if(!why&&L.why) why=L.why[r[1].toLowerCase()]||'';
+    add(r[0],r[1],r[2],r[3]||others(r[1]),why,'L:'+L.id+':'+r[0],!r[3]);
+  });
+  (L.bank||[]).forEach(b=>{
+    const src=SK[b.from||b.sk]; if(!src) return;
+    src.items.forEach(g=>{
+      if(b.pick&&!b.pick(g)) return;
+      if(b.a&&!b.a.includes(String(g.a).toLowerCase())) return;
+      if(b.re&&!b.re.test(g.a)) return;
+      const why=g.tip||(L.whyFn?L.whyFn(g):'')||(L.why&&L.why[String(g.a).toLowerCase()])||'';
+      add(g.q,g.a,g.es,L.opts?others(g.a):g.o.slice(),why,g.k,!!L.opts);
+    });
+  });
+  L.pool=pool; L.short=L.short||'';
+  LES[L.id]=L; LKEYS.push(L.id);
+});

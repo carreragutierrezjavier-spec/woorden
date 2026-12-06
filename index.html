@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta name="theme-color" content="#F3F5F9" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0C1525" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="color-scheme" content="light">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -13,8 +13,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=437">
+<link rel="preload" href="fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css?v=445">
 <title>Woorden</title>
 <script>
 /* Si la app no arranca (por ejemplo, una actualización que llegó a medias), se borra la copia sin conexión
@@ -46,11 +46,8 @@
 <body>
 <div id="app">
   <header class="hud">
-    <div class="hud-l">
-      <div class="lvlrow"><span class="lvl" id="lvlName">Toerist</span><span class="lvlnum" id="lvlNum">Nivel 1</span></div>
-      <div class="xpbar"><i id="xpFill"></i></div>
-    </div>
-    <span class="pill streak off" id="streak" title="Días seguidos cumpliendo el mínimo"><span id="flame"></span><b id="streakN">0</b></span>
+    <div class="brand"><span class="flag" aria-hidden="true"><i></i><i></i><i></i></span><b>Woorden</b></div>
+    <span class="pill streak off" id="streak" title="Días seguidos haciendo las dos rondas"><span id="flame"></span><b id="streakN">0</b></span>
     <button class="mebtn" id="meBtn" type="button" aria-label="Tu perfil">?</button>
   </header>
 
@@ -89,27 +86,26 @@
 <div class="end" id="end" hidden></div>
 <div class="modal" id="modal" hidden></div>
 <div id="toasts" aria-live="polite"></div>
-<div id="bootfail" hidden style="position:fixed;inset:0;z-index:999;background:#F3F5F9;color:#14213D;display:grid;place-content:center;gap:14px;padding:24px;text-align:center;font:16px/1.45 system-ui,sans-serif">
+<div id="bootfail" hidden style="position:fixed;inset:0;z-index:999;background:#FFFFFF;color:#111827;display:grid;place-content:center;gap:14px;padding:24px;text-align:center;font:16px/1.45 system-ui,sans-serif">
   <p style="font-size:20px;font-weight:600;margin:0">La app no se ha cargado bien</p>
   <p style="margin:0">Suele pasar justo después de una actualización con mala conexión. Tu progreso está a salvo.</p>
-  <button type="button" onclick="window.__bootFix()" style="font:inherit;font-weight:600;padding:14px 20px;border:0;border-radius:14px;background:#2A55B5;color:#fff">Volver a cargar</button>
+  <button type="button" onclick="window.__bootFix()" style="font:inherit;font-weight:600;padding:14px 20px;border:0;border-radius:14px;background:#21468B;color:#fff">Volver a cargar</button>
   <p id="bootmsg" style="margin:0;font-size:12px;color:#5B6B85"></p>
 </div>
 
 <!-- js:start -->
-<script src="js/data-base.js?v=437"></script>
-<script src="js/data-more.js?v=437"></script>
-<script src="js/data-grammar.js?v=437"></script>
-<script src="js/contenido.js?v=437"></script>
-<script src="js/data-build.js?v=437"></script>
-<script src="js/core.js?v=437"></script>
-<script src="js/game.js?v=437"></script>
-<script src="js/play.js?v=437"></script>
-<script src="js/plan.js?v=437"></script>
-<script src="js/story.js?v=437"></script>
-<script src="js/net.js?v=437"></script>
-<script src="js/notes.js?v=437"></script>
-<script src="js/ui.js?v=437"></script>
+<script src="js/data-base.js?v=445"></script>
+<script src="js/data-more.js?v=445"></script>
+<script src="js/data-grammar.js?v=445"></script>
+<script src="js/contenido.js?v=445"></script>
+<script src="js/data-build.js?v=445"></script>
+<script src="js/core.js?v=445"></script>
+<script src="js/game.js?v=445"></script>
+<script src="js/play.js?v=445"></script>
+<script src="js/plan.js?v=445"></script>
+<script src="js/net.js?v=445"></script>
+<script src="js/notes.js?v=445"></script>
+<script src="js/ui.js?v=445"></script>
 <!-- js:end -->
 </body>
 </html>

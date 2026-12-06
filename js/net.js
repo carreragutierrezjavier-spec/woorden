@@ -42,9 +42,9 @@ function mySummary(){
   let n14=0; for(let d=t-13;d<=t;d++) n14+=(S.log[d]||{}).n||0;
   const tk=Object.keys(S.tests||{}).map(Number).sort((a,b)=>b-a)[0];
   return {v:6,xp:S.xp||0,lvl:levelOf(S.xp||0)+1,streak:S.streak.n||0,sl:S.streak.last||0,best:S.life.maxStreak||0,
-    day:{d:t,xp:S.day.d===t?S.day.xp:0,goal:goalXp(),done:S.day.d===t&&!!S.day.done},
+    day:{d:t,xp:S.day.d===t?S.day.xp:0,r:roundsToday(),rg:ROUNDS,done:S.day.d===t&&!!S.day.done},
     wk:{s:ws,xp:weekXp(ws)},pw:{s:ws-7,xp:weekXp(ws-7)},
-    seen:learned(ALLW),mast:mastered(ALLW),rules:typeof rulesDone==='function'?rulesDone():0,
+    seen:learned(ALLW),mast:mastered(ALLW),rules:lessonsPassed(),vb:mastered(VERBS,v=>'v:'+v[0]),
     acc:tot?Math.round(ok/tot*100):null,blitz:S.best.blitz||0,secs:S.life.secs||0,n14,
     test:tk?{w:tk,s:S.tests[tk].s,n:S.tests[tk].n}:null};
 }
@@ -63,7 +63,7 @@ function leagueRow(name,s,me){
   return {name,me:!!me,s,xp:s.xp||0,
     wk:cur?s.wk.xp||0:0,
     pw:cur?(s.pw?s.pw.xp||0:0):(s.wk&&s.wk.s===ws-7?s.wk.xp||0:0),
-    today:!!(s.day&&s.day.d===t&&s.day.done),dayXp:s.day&&s.day.d===t?s.day.xp||0:0,dayGoal:(s.day&&s.day.goal)||600,
+    today:!!(s.day&&s.day.d===t&&s.day.done),dayXp:s.day&&s.day.d===t?s.day.xp||0:0,dayR:s.day&&s.day.d===t?s.day.r||0:0,
     streak:(s.sl===t||s.sl===t-1)?s.streak||0:0};
 }
 function leagueRows(){
@@ -101,8 +101,8 @@ async function doSync(){
 /* las frases sacadas de los textos de Javier solo le salen a él */
 const ownFix=()=>{ if(S.me&&/^javier\b/i.test(S.me.name)) S.own=true; };
 function adopt(remote,me){
-  S=fill(remote); S.me=me; S.welcomed=true; S.seen6=true; ownFix(); save(true);
-  loadCustom(); applySkin(); ensureDay(); personalize();
+  S=fill(remote); S.me=me; S.welcomed=true; S.seen6=true; S.seen7=true; ownFix(); save(true);
+  loadCustom(); applySkin(); ensureDay(); dayCheck(); personalize();
 }
 /* al abrir la app con perfil: si en la nube hay más progreso (jugaste en otro dispositivo), se trae; si no, se sube */
 async function startSync(){
@@ -144,6 +144,7 @@ function personalize(){
   if(nm===PNAME) return;
   const re=new RegExp(PNAME,'g'), f=x=>typeof x==='string'?x.replace(re,nm):x;
   ALLPUZ.forEach(p=>{ p.s=f(p.s); p.n=f(p.n); if(p.a) p.a=p.a.map(f); });
+  LKEYS.forEach(id=>{ const L=LES[id]; L.pool.forEach(g=>{ g.q=f(g.q); g.es=f(g.es); }); L.ex.forEach(e=>{ e[0]=f(e[0]); e[1]=f(e[1]); }); });
   CHAT.forEach(c=>{ c.q=f(c.q); c.qe=f(c.qe); c.r=f(c.r); c.o.forEach(o=>{ o[0]=f(o[0]); o[2]=f(o[2]); }); });
   SKEYS.forEach(id=>SK[id].items.forEach(g=>{ g.q=f(g.q); g.es=f(g.es); g.a=f(g.a); g.k=f(g.k); g.o=g.o.map(f); }));
   PROPER.add(nm); PNAME=nm; SENTS=null; EXIDX=null;

@@ -22,6 +22,14 @@ function setPos(map){ Object.assign(POS,map); }
 function addProper(list){ PROPER_ADD.push(...list); }
 var TIER={};
 function setTier(map){ Object.assign(TIER,map); }
+/* orden a mano de lo más básico: palabras (niveles 1 y 2), verbos, países, expresiones y palabras útiles */
+var CORE={1:[],2:[]}, ORDER={verbs:[],landen:[],expr:[],util:[]}, LESSONS=[];
+/* «d man; h kind; groot» → de man, het kind, groot */
+function _exp(str){ return str.split(/[;\n]/).map(function(s){ s=s.trim(); if(/^d /.test(s)) return 'de '+s.slice(2); if(/^h /.test(s)) return 'het '+s.slice(2); return s; }).filter(Boolean); }
+function setCore(level,str){ CORE[level].push.apply(CORE[level],_exp(str)); }
+function setOrder(kind,str){ ORDER[kind].push.apply(ORDER[kind],_exp(str)); }
+/* lección de gramática: {id,n,rule,tab:[[es,nl]…],ex:[[nl,es]…],trap,opts,why,items:[[q,a,es,[mal…],porqué]…],bank} */
+function addLesson(def){ LESSONS.push(def); }
 
 /* ---- js/content/chat-1.js ---- */
 /* Charla con Lotte · presentarse, trabajo, estudios, deporte */
@@ -1691,6 +1699,477 @@ addGram('pasado',[
  ['Pieter is gisteren ___. (thuisblijven)','thuisgebleven','gethuisbleven|thuisgeblijfd|thuisbleef','Pieter se quedó ayer en casa.'],
  ['We hebben gisteren drie uur ___. (trainen)','getraind','getraint|trainden|gegetraind','Ayer entrenamos tres horas.']
 ]);
+
+/* ---- js/content/les-1.js ---- */
+/* Woorden · lecciones de gramática (1 de 2): de lo más básico hacia arriba.
+   Cada lección trata un solo contraste. rule = la regla en una frase · tab = español ↔ neerlandés · trap = el error típico del hispanohablante.
+   items: [frase con ___, respuesta, traducción, [opciones falsas: los errores típicos], por qué]. Si no hay opciones falsas, salen de opts. */
+
+addLesson({id:'zijn',n:'Zijn: ser y estar',
+ rule:'En neerlandés «ser» y «estar» son el mismo verbo: zijn. Cada persona tiene su forma, y el sujeto se dice siempre.',
+ tab:[['yo soy / estoy','ik ben'],['tú eres / estás','jij bent'],['usted es / está','u bent'],['él, ella es / está','hij, zij is'],['nosotros somos','wij zijn'],['vosotros sois','jullie zijn'],['ellos son','zij zijn']],
+ ex:[['Ik ben Javier.','Soy Javier.'],['Mijn zus is moe.','Mi hermana está cansada.'],['Wij zijn in Delft.','Estamos en Delft.']],
+ trap:'En español dices «Estoy cansado» sin «yo». En neerlandés el sujeto no se puede quitar: Ik ben moe. Y en las preguntas, con jij detrás, la t se cae: Ben jij moe?',
+ opts:['ben','bent','is','zijn'],
+ why:{ben:'ik → ben.',bent:'jij, je y u → bent.',is:'hij, zij (ella), het o una sola cosa → is.',zijn:'wij, jullie, zij (ellos) o varias cosas → zijn.'},
+ items:[
+  ['Ik ___ Javier.','ben','Soy Javier.'],
+  ['Jij ___ laat.','bent','Llegas tarde.'],
+  ['Hij ___ mijn broer.','is','Es mi hermano.'],
+  ['Wij ___ thuis.','zijn','Estamos en casa.'],
+  ['Mijn zus ___ ziek.','is','Mi hermana está enferma.'],
+  ['De kinderen ___ op school.','zijn','Los niños están en el colegio.'],
+  ['U ___ heel aardig.','bent','Es usted muy amable.'],
+  ['Het ___ koud vandaag.','is','Hoy hace frío.'],
+  ['Jullie ___ welkom.','zijn','Sois bienvenidos.'],
+  ['Ik ___ moe.','ben','Estoy cansado.'],
+  ['Dat ___ duur.','is','Eso es caro.'],
+  ['Mijn ouders ___ in Spanje.','zijn','Mis padres están en España.'],
+  ['___ jij moe?','Ben','¿Estás cansado?',['Bent','Is'],'En pregunta, con jij detrás del verbo, la t se cae: Ben jij…?'],
+  ['Waar ___ je?','ben','¿Dónde estás?',['bent','is'],'En pregunta, con je detrás del verbo, la t se cae: Waar ben je?']
+ ]});
+
+addLesson({id:'hebben',n:'Hebben: tener',
+ rule:'Hebben es «tener». La forma rara es la de hij y zij: heeft.',
+ tab:[['yo tengo','ik heb'],['tú tienes','jij hebt'],['él, ella tiene','hij, zij heeft'],['nosotros tenemos','wij hebben'],['vosotros tenéis','jullie hebben'],['ellos tienen','zij hebben']],
+ ex:[['Ik heb een fiets.','Tengo una bici.'],['Zij heeft twee kinderen.','Ella tiene dos hijos.'],['Wij hebben tijd.','Tenemos tiempo.']],
+ trap:'La edad no se «tiene»: se «es». Ik ben dertig, no «Ik heb dertig jaar». El hambre y la sed sí van con hebben: Ik heb honger.',
+ opts:['heb','hebt','heeft','hebben'],
+ why:{heb:'ik → heb.',hebt:'jij y je → hebt.',heeft:'hij, zij (ella), het o una sola persona → heeft.',hebben:'wij, jullie, zij (ellos) → hebben.'},
+ items:[
+  ['Ik ___ een fiets.','heb','Tengo una bici.'],
+  ['Jij ___ een mooie jas.','hebt','Tienes un abrigo bonito.'],
+  ['Hij ___ geen tijd.','heeft','No tiene tiempo.'],
+  ['Wij ___ een hond.','hebben','Tenemos un perro.'],
+  ['Mijn zus ___ twee kinderen.','heeft','Mi hermana tiene dos hijos.'],
+  ['De buren ___ een nieuwe auto.','hebben','Los vecinos tienen un coche nuevo.'],
+  ['Ik ___ honger.','heb','Tengo hambre.'],
+  ['Lotte ___ een vraag.','heeft','Lotte tiene una pregunta.'],
+  ['Jullie ___ gelijk.','hebben','Tenéis razón.'],
+  ['___ jij een pen?','Heb','¿Tienes un boli?',['Hebt','Heeft'],'En pregunta, con jij detrás del verbo, la t se cae: Heb jij…?'],
+  ['Mijn broer ___ dorst.','heeft','Mi hermano tiene sed.'],
+  ['Ik ___ een afspraak om drie uur.','heb','Tengo una cita a las tres.'],
+  ['Wij ___ morgen les.','hebben','Mañana tenemos clase.'],
+  ['Het huis ___ een tuin.','heeft','La casa tiene jardín.']
+ ]});
+
+addLesson({id:'presente',n:'El presente: ik werk, hij werkt',
+ rule:'Quita -en al infinitivo y tienes la raíz: werken → werk. Con ik, la raíz sola. Con jij, u, hij y zij, raíz + t. En plural, el infinitivo entero.',
+ tab:[['yo trabajo','ik werk'],['tú trabajas','jij werkt'],['él, ella trabaja','hij, zij werkt'],['nosotros trabajamos','wij werken'],['vosotros trabajáis','jullie werken'],['ellos trabajan','zij werken']],
+ ex:[['Ik woon in Delft.','Vivo en Delft.'],['Zij werkt bij een bank.','Trabaja en un banco.'],['Wij leren Nederlands.','Aprendemos neerlandés.']],
+ trap:'En español el verbo cambia en las seis personas. Aquí solo hay tres formas: raíz, raíz + t e infinitivo. Y con jij detrás del verbo, sin t: Werk jij morgen?',
+ why:{ik:'ik → la raíz sola, sin -t.',jij:'jij, je y u → raíz + t.',hij:'hij, zij (ella), het o una sola persona → raíz + t.',pl:'Plural (wij, jullie, zij) → el infinitivo entero.',inv:'Con jij o je detrás del verbo, la t se cae.'},
+ items:[
+  ['Ik ___ in Delft. (wonen)','woon','Vivo en Delft.',['woont','wonen'],'ik'],
+  ['Zij ___ bij een bank. (werken)','werkt','Trabaja en un banco.',['werk','werken'],'hij'],
+  ['Wij ___ Nederlands. (leren)','leren','Aprendemos neerlandés.',['leert','leer'],'pl'],
+  ['Jij ___ goed Nederlands. (spreken)','spreekt','Hablas bien neerlandés.',['spreek','spreken'],'jij'],
+  ['Mijn vader ___ veel koffie. (drinken)','drinkt','Mi padre bebe mucho café.',['drink','drinken'],'hij'],
+  ['Ik ___ elke dag. (fietsen)','fiets','Voy en bici todos los días.',['fietst','fietsen'],'ik'],
+  ['De kinderen ___ buiten. (spelen)','spelen','Los niños juegan fuera.',['speelt','speel'],'pl'],
+  ['Hij ___ een boek. (kopen)','koopt','Compra un libro.',['koop','kopen'],'hij'],
+  ['___ jij morgen? (werken)','Werk','¿Trabajas mañana?',['Werkt','Werken'],'inv'],
+  ['Jullie ___ in Rotterdam. (wonen)','wonen','Vivís en Róterdam.',['woont','woon'],'pl'],
+  ['Ik ___ een broodje. (maken)','maak','Hago un bocadillo.',['maakt','maken'],'ik'],
+  ['Lotte ___ naar muziek. (luisteren)','luistert','Lotte escucha música.',['luister','luisteren'],'hij'],
+  ['Wat ___ je? (drinken)','drink','¿Qué bebes?',['drinkt','drinken'],'inv'],
+  ['U ___ heel goed. (koken)','kookt','Cocina usted muy bien.',['kook','koken'],'jij']
+ ]});
+
+addLesson({id:'dehet',n:'De, het y een',gen:'dehet',
+ rule:'Cada sustantivo es de «de» o de «het», y eso se aprende con la palabra. «Een» (un, una) vale para los dos.',
+ tab:[['el hombre, la mujer','de man, de vrouw'],['la casa','het huis'],['un hombre, una casa','een man, een huis'],['los hombres, las casas','de mannen, de huizen'],['la casita','het huisje']],
+ ex:[['De fiets is nieuw.','La bici es nueva.'],['Het boek is dik.','El libro es gordo.'],['Ik heb een hond.','Tengo un perro.']],
+ trap:'No te guíes por el género del español: «la casa» es het huis y «el coche» es de auto. Tres pistas seguras: los plurales son siempre de; los diminutivos (-je), siempre het; las personas, casi siempre de.',
+ opts:['de','het'],
+ why:{de:'Es palabra de «de». Apréndela siempre con su artículo.',het:'Es palabra de «het». Apréndela siempre con su artículo.'},
+ items:[
+  ['___ huisje','het','la casita',['de'],'Diminutivo (-je): siempre het.'],
+  ['___ kinderen','de','los niños',['het'],'Plural: siempre de.'],
+  ['___ meisje','het','la chica',['de'],'Acaba en -je: siempre het, aunque sea una persona.'],
+  ['___ boeken','de','los libros',['het'],'Plural: siempre de, aunque en singular sea het boek.'],
+  ['___ tafeltje','het','la mesita',['de'],'Diminutivo (-je): siempre het, aunque sea de tafel.']
+ ]});
+
+addLesson({id:'plural',n:'El plural: -en o -s',bank:[{sk:'plural'}],
+ rule:'La mayoría de los plurales se hacen con -en. Las palabras que acaban en -el, -er, -en, -je o -ie lo hacen con -s; las que acaban en a, o, u, i o y, con ’s.',
+ tab:[['los libros','de boeken'],['las mesas','de tafels'],['las chicas','de meisjes'],['los coches','de auto’s'],['los hombres','de mannen'],['los árboles','de bomen'],['las casas','de huizen']],
+ ex:[['Ik heb twee boeken.','Tengo dos libros.'],['Er staan vier tafels.','Hay cuatro mesas.']],
+ trap:'No basta con pegar -en: la vocal tiene que sonar igual que antes. Vocal corta, se dobla la consonante (man → mannen). Vocal larga, sobra una letra (boom → bomen). Y todos los plurales llevan de.',
+ whyFn:function(g){ var a=g.a; if(/’s$/.test(a)) return 'Acaba en vocal (a, o, u, i, y) → ’s.'; if(/eren$/.test(a)&&!/er$/.test(g.q.split(' →')[0])) return 'Unas pocas palabras de het hacen el plural en -eren: kind → kinderen, ei → eieren.'; if(/s$/.test(a)) return 'Acaba en -el, -er, -en, -je o -ie (o es palabra extranjera) → -s.'; return 'Plural en -en. Se ajustan las letras para que la vocal suene igual que en singular.'; }});
+
+addLesson({id:'nietgeen',n:'Niet o geen',bank:[{sk:'nietgeen',a:['niet','geen']}],
+ rule:'Geen niega un sustantivo que iría con een o sin artículo. Niet niega todo lo demás: verbos, adjetivos y sustantivos con de, het, mijn…',
+ tab:[['No tengo coche.','Ik heb geen auto.'],['No bebo café.','Ik drink geen koffie.'],['No vengo.','Ik kom niet.'],['No es caro.','Het is niet duur.'],['No es mi bici.','Dat is niet mijn fiets.']],
+ ex:[['Ik heb geen tijd.','No tengo tiempo.'],['Ik werk vandaag niet.','Hoy no trabajo.']],
+ trap:'En español «no» va siempre delante del verbo. En neerlandés, nunca: niet va detrás del verbo, hacia el final, y geen va pegado delante del sustantivo. «Ik niet heb auto» son dos errores en uno.',
+ opts:['niet','geen'],
+ why:{geen:'Niega un sustantivo sin artículo o con een → geen.',niet:'Niega un verbo, un adjetivo o algo con de, het, mijn… → niet.'}});
+
+addLesson({id:'preguntas',n:'Las palabras para preguntar',
+ rule:'La palabra interrogativa va primero, el verbo justo detrás y después el sujeto.',
+ tab:[['¿quién?','wie?'],['¿qué?','wat?'],['¿dónde?','waar?'],['¿cuándo?','wanneer?'],['¿cómo?','hoe?'],['¿por qué?','waarom?'],['¿cuánto?','hoeveel?']],
+ ex:[['Waar woon je?','¿Dónde vives?'],['Hoe heet je?','¿Cómo te llamas?'],['Wanneer begint de les?','¿Cuándo empieza la clase?']],
+ trap:'Ojo con los parecidos: waar es «dónde», no «qué»; wie es «quién», no «cómo». Y el orden es fijo: interrogativo + verbo + sujeto. «Waar je woont?» no vale.',
+ opts:['Wie','Wat','Waar','Wanneer','Hoe','Waarom'],
+ why:{wie:'Se pregunta por una persona → wie.',wat:'Se pregunta por una cosa → wat.',waar:'Se pregunta por un lugar → waar.',wanneer:'Se pregunta por un momento → wanneer.',hoe:'Se pregunta por la manera → hoe.',waarom:'Se pregunta por el motivo → waarom.',hoeveel:'Se pregunta por una cantidad → hoeveel.'},
+ items:[
+  ['___ woon je? — In Delft.','Waar','¿Dónde vives? — En Delft.'],
+  ['___ heet je? — Ik heet Lotte.','Hoe','¿Cómo te llamas? — Me llamo Lotte.'],
+  ['___ is dat? — Dat is mijn broer.','Wie','¿Quién es ese? — Es mi hermano.'],
+  ['___ begint de les? — Morgen.','Wanneer','¿Cuándo empieza la clase? — Mañana.'],
+  ['___ drink je? — Koffie.','Wat','¿Qué bebes? — Café.'],
+  ['___ leer je Nederlands? — Omdat ik hier woon.','Waarom','¿Por qué aprendes neerlandés? — Porque vivo aquí.'],
+  ['___ kost dat? — Vijf euro.','Hoeveel','¿Cuánto cuesta? — Cinco euros.',['Hoe','Wat','Waar']],
+  ['___ ga je naar Spanje? — In juli.','Wanneer','¿Cuándo vas a España? — En julio.'],
+  ['___ is het station? — Daar, links.','Waar','¿Dónde está la estación? — Allí, a la izquierda.'],
+  ['___ gaat het? — Goed, dank je.','Hoe','¿Qué tal? — Bien, gracias.'],
+  ['___ komt er vanavond? — Lotte en Daan.','Wie','¿Quién viene esta noche? — Lotte y Daan.'],
+  ['___ doe je morgen? — Ik ga werken.','Wat','¿Qué haces mañana? — Voy a trabajar.'],
+  ['___ ben je zo laat? — De trein had vertraging.','Waarom','¿Por qué llegas tan tarde? — El tren iba con retraso.'],
+  ['___ oud ben je? — Dertig.','Hoe','¿Cuántos años tienes? — Treinta.',['Wat','Hoeveel','Wie'],'La edad se pregunta con hoe oud, no con «cuántos».']
+ ]});
+
+addLesson({id:'inversion',n:'El verbo, siempre segundo',
+ rule:'En una frase normal el verbo conjugado va en segundo lugar. Si empiezas por otra cosa (hoy, mañana, en Delft…), el sujeto pasa detrás del verbo.',
+ tab:[['Trabajo hoy.','Ik werk vandaag.'],['Hoy trabajo.','Vandaag werk ik.'],['Mañana voy a Delft.','Morgen ga ik naar Delft.'],['En Delft vivo yo.','In Delft woon ik.']],
+ ex:[['Ik ga morgen naar Amsterdam.','Voy mañana a Ámsterdam.'],['Morgen ga ik naar Amsterdam.','Mañana voy a Ámsterdam.']],
+ trap:'En español «Hoy yo trabajo» y «Hoy trabajo» valen las dos. En neerlandés solo vale el verbo en segundo sitio: «Vandaag ik werk» es el error más típico de los hispanohablantes.',
+ short:'La frase no empieza por el sujeto: el verbo va segundo y el sujeto, detrás.',
+ items:[
+  ['Morgen ___ naar Delft.','ga ik','Mañana voy a Delft.',['ik ga']],
+  ['Vandaag ___ thuis.','werk ik','Hoy trabajo en casa.',['ik werk']],
+  ['In de zomer ___ naar Spanje.','gaan we','En verano vamos a España.',['we gaan']],
+  ['___ in Delft.','Ik woon','Vivo en Delft.',['Woon ik'],'La frase empieza por el sujeto: sujeto + verbo.'],
+  ['Om acht uur ___.','begint de les','A las ocho empieza la clase.',['de les begint']],
+  ['Daarna ___ koffie.','drinken we','Después tomamos café.',['we drinken']],
+  ['Nu ___ geen tijd.','heb ik','Ahora no tengo tiempo.',['ik heb']],
+  ['Soms ___ met de fiets.','ga ik','A veces voy en bici.',['ik ga']],
+  ['___ morgen naar de dokter.','Hij gaat','Mañana va al médico.',['Gaat hij'],'La frase empieza por el sujeto: sujeto + verbo.'],
+  ['Op maandag ___ niet.','werkt ze','Los lunes no trabaja.',['ze werkt']],
+  ['Gisteren ___ ziek.','was ik','Ayer estuve enfermo.',['ik was']],
+  ['Hier ___ al drie jaar.','woon ik','Aquí vivo desde hace tres años.',['ik woon']],
+  ['In Nederland ___ veel.','regent het','En Holanda llueve mucho.',['het regent']],
+  ['___ elke dag Nederlands.','We leren','Aprendemos neerlandés todos los días.',['Leren we'],'La frase empieza por el sujeto: sujeto + verbo.']
+ ]});
+
+addLesson({id:'lugar1',n:'In u op: dónde está algo',
+ rule:'In = dentro de un espacio, una ciudad o un país. Op = encima de una superficie, y en los sitios «de actividad»: op school, op kantoor, op het werk, op het station.',
+ tab:[['en Delft','in Delft'],['en la cocina','in de keuken'],['en la mesa','op tafel'],['en el colegio','op school'],['en el trabajo','op het werk'],['en la calle','op straat']],
+ ex:[['Ik woon in Delft.','Vivo en Delft.'],['Het boek ligt op tafel.','El libro está en la mesa.'],['Ik ben op kantoor.','Estoy en la oficina.']],
+ trap:'El español lo resuelve casi todo con «en». Aquí hay que elegir: dentro (in) o encima y lugar de actividad (op). «In school» o «in het werk» delatan al extranjero.',
+ opts:['in','op'],
+ why:{'in':'Dentro de un espacio, una ciudad o un país → in.',op:'Encima de una superficie, o un sitio de actividad (school, kantoor, werk, station, straat) → op.'},
+ items:[
+  ['Ik woon ___ Delft.','in','Vivo en Delft.'],
+  ['De sleutels liggen ___ tafel.','op','Las llaves están en la mesa.'],
+  ['De melk staat ___ de koelkast.','in','La leche está en la nevera.'],
+  ['Mijn dochter is ___ school.','op','Mi hija está en el colegio.'],
+  ['Ik ben nog ___ kantoor.','op','Sigo en la oficina.'],
+  ['We eten ___ de keuken.','in','Comemos en la cocina.'],
+  ['Hij wacht ___ het station.','op','Espera en la estación.'],
+  ['De kinderen spelen ___ straat.','op','Los niños juegan en la calle.'],
+  ['Mijn ouders wonen ___ Spanje.','in','Mis padres viven en España.'],
+  ['Het geld zit ___ mijn tas.','in','El dinero está en mi bolso.'],
+  ['Er ligt een boek ___ de stoel.','op','Hay un libro en la silla.'],
+  ['Ik zit ___ de trein.','in','Estoy en el tren.'],
+  ['De kat slaapt ___ de bank.','op','El gato duerme en el sofá.'],
+  ['Hij is ___ het werk.','op','Está en el trabajo.']
+ ]});
+
+addLesson({id:'tiempo',n:'Om, op, in: cuándo pasa algo',
+ rule:'Om + la hora. Op + el día o la fecha. In + el mes, la estación o el año.',
+ tab:[['a las ocho','om acht uur'],['el lunes','op maandag'],['el 5 de mayo','op 5 mei'],['en mayo','in mei'],['en verano','in de zomer'],['en 2024','in 2024']],
+ ex:[['De les begint om negen uur.','La clase empieza a las nueve.'],['Op vrijdag werk ik thuis.','Los viernes trabajo en casa.'],['In juli ga ik naar Spanje.','En julio voy a España.']],
+ trap:'En español los días llevan «el» (el lunes) y las horas, «a las». En neerlandés no hay artículo: op maandag, om acht uur. Si dudas, piensa en el tamaño: la hora es un punto (om), el día es una casilla (op), el mes es una caja (in).',
+ opts:['om','op','in'],
+ why:{om:'Una hora → om.',op:'Un día o una fecha → op.','in':'Un mes, una estación o un año → in.'},
+ items:[
+  ['De les begint ___ negen uur.','om','La clase empieza a las nueve.'],
+  ['Ik heb ___ maandag een afspraak.','op','El lunes tengo una cita.'],
+  ['Mijn verjaardag is ___ mei.','in','Mi cumpleaños es en mayo.'],
+  ['Ik ben ___ 1994 geboren.','in','Nací en 1994.'],
+  ['___ de zomer ga ik naar Spanje.','In','En verano voy a España.'],
+  ['We eten ___ zeven uur.','om','Cenamos a las siete.'],
+  ['___ vrijdag werk ik thuis.','Op','Los viernes trabajo en casa.'],
+  ['De winkel sluit ___ zes uur.','om','La tienda cierra a las seis.'],
+  ['Het feest is ___ 12 juli.','op','La fiesta es el 12 de julio.'],
+  ['___ december is het koud.','In','En diciembre hace frío.'],
+  ['Ik sta ___ half acht op.','om','Me levanto a las siete y media.'],
+  ['___ zaterdag ga ik naar de markt.','Op','El sábado voy al mercado.'],
+  ['___ de winter is het vroeg donker.','In','En invierno anochece pronto.'],
+  ['De trein vertrekt ___ kwart over drie.','om','El tren sale a las tres y cuarto.']
+ ]});
+
+addLesson({id:'posesivos',n:'Mijn, jouw, zijn, haar: de quién es',
+ rule:'El posesivo va delante del sustantivo y no cambia en plural: mijn boek, mijn boeken. Solo «nuestro» tiene dos formas: ons con palabras de het en singular y onze con todo lo demás.',
+ tab:[['mi, mis','mijn'],['tu, tus','jouw'],['su (de él)','zijn'],['su (de ella)','haar'],['nuestro, nuestra','ons / onze'],['su (de ellos)','hun'],['su (de usted)','uw']],
+ ex:[['Dat is mijn fiets.','Esa es mi bici.'],['Is dit jouw jas?','¿Es este tu abrigo?'],['Zij belt haar moeder.','Llama a su madre.']],
+ trap:'En español «su» vale para todo. Aquí hay que decir de quién: zijn (de él), haar (de ella), hun (de ellos), uw (de usted). Y ojo: este zijn no es el verbo ser.',
+ why:{mijn:'De mí → mijn.',jouw:'De ti → jouw.',zijn:'De él → zijn.',haar:'De ella → haar.',ons:'De nosotros, con palabra de het en singular → ons.',onze:'De nosotros, con palabra de de o con un plural → onze.',hun:'De ellos → hun.',uw:'De usted → uw.'},
+ items:[
+  ['Ik zoek ___ sleutels.','mijn','Busco mis llaves.',['jouw','zijn','haar']],
+  ['Jan belt ___ moeder.','zijn','Jan llama a su madre (la de él).',['haar','hun','mijn']],
+  ['Lotte pakt ___ fiets.','haar','Lotte coge su bici (la de ella).',['zijn','hun','jouw']],
+  ['Is dit ___ jas?','jouw','¿Es este tu abrigo?',['mijn','zijn','uw']],
+  ['Dit is ___ huis.','ons','Esta es nuestra casa.',['onze','hun','mijn']],
+  ['Dat zijn ___ kinderen.','onze','Esos son nuestros hijos.',['ons','hun','jouw']],
+  ['De buren wassen ___ auto.','hun','Los vecinos lavan su coche.',['zijn','haar','onze']],
+  ['Waar is ___ telefoon?','mijn','¿Dónde está mi móvil?',['jouw','haar','ons']],
+  ['___ fiets is kapot.','Onze','Nuestra bici está rota.',['Ons','Hun','Zijn']],
+  ['Mijn zus en ___ man wonen in Utrecht.','haar','Mi hermana y su marido viven en Utrecht.',['zijn','hun','jouw']],
+  ['Mijn broer en ___ vrouw komen morgen.','zijn','Mi hermano y su mujer vienen mañana.',['haar','hun','mijn']],
+  ['___ land is klein.','Ons','Nuestro país es pequeño.',['Onze','Hun','Jouw']],
+  ['Mag ik ___ paspoort zien, meneer?','uw','¿Puedo ver su pasaporte, señor?',['jouw','zijn','hun'],'A un desconocido se le habla de usted → uw.']
+ ]});
+
+addLesson({id:'modales',n:'Kunnen, moeten, willen, mogen',
+ rule:'El verbo modal se conjuga y va en segundo lugar; el otro verbo va en infinitivo, al final de la frase y sin «te».',
+ tab:[['puedo (soy capaz)','ik kan'],['puedo (tengo permiso)','ik mag'],['tengo que','ik moet'],['quiero','ik wil'],['¿puedo…?','mag ik…?'],['podemos','wij kunnen']],
+ ex:[['Ik kan goed koken.','Sé cocinar bien.'],['Je moet hier wachten.','Tienes que esperar aquí.'],['Mag ik iets vragen?','¿Puedo preguntar algo?']],
+ trap:'Dos trampas. «Poder» son dos verbos: kunnen (ser capaz) y mogen (tener permiso). Y el infinitivo se va al final: «Ik wil drinken koffie» no vale; es Ik wil koffie drinken.',
+ short:'El modal va segundo; el infinitivo, al final.',
+ items:[
+  ['Ik ___ morgen niet komen. (kunnen)','kan','Mañana no puedo ir.',['kun','kunnen'],'ik y hij → kan, sin t.'],
+  ['___ ik hier roken?','Mag','¿Puedo fumar aquí?',['Kan','Moet'],'Se pide permiso → mogen.'],
+  ['Je ___ hier wachten.','moet','Tienes que esperar aquí.',['moeten','mag'],'Es una obligación → moeten; con je → moet.'],
+  ['Wij ___ een huis kopen.','willen','Queremos comprar una casa.',['wil','wilt'],'Plural → el infinitivo: willen.'],
+  ['Hij ___ goed zwemmen.','kan','Sabe nadar bien.',['kunt','mag'],'Ser capaz → kunnen; con hij → kan.'],
+  ['Ik wil ___.','koffie drinken','Quiero tomar café.',['drinken koffie'],'El infinitivo va al final.'],
+  ['Mijn zus ___ om acht uur beginnen.','moet','Mi hermana tiene que empezar a las ocho.',['moeten','mag'],'Es una obligación → moeten; con una sola persona → moet.'],
+  ['___ je me helpen?','Kun','¿Puedes ayudarme?',['Mag','Moet'],'Se pregunta si alguien es capaz → kunnen.'],
+  ['Je ___ hier niet parkeren.','mag','Aquí no se puede aparcar.',['moet','wil'],'Está prohibido → niet mogen.'],
+  ['Ik ___ graag een koffie.','wil','Quisiera un café.',['wilt','willen'],'ik → wil.'],
+  ['We moeten ___.','naar huis gaan','Tenemos que irnos a casa.',['gaan naar huis'],'El infinitivo va al final.'],
+  ['De kinderen ___ buiten spelen.','mogen','Los niños pueden jugar fuera.',['mag','moet'],'Tienen permiso, y es plural → mogen.'],
+  ['Ik kan ___.','je niet horen','No te oigo.',['niet horen je'],'El infinitivo va al final.']
+ ]});
+
+addLesson({id:'lugar2',n:'Naar, bij, uit: ir, estar con alguien, venir de',
+ rule:'Naar = hacia un sitio (hay movimiento). Bij = con una persona, en su casa o en una empresa. Uit = de dónde viene o sale algo.',
+ tab:[['Voy a Ámsterdam.','Ik ga naar Amsterdam.'],['Voy a casa.','Ik ga naar huis.'],['Estoy en casa de mi madre.','Ik ben bij mijn moeder.'],['Trabajo en Philips.','Ik werk bij Philips.'],['Soy de España.','Ik kom uit Spanje.']],
+ ex:[['We gaan naar de markt.','Vamos al mercado.'],['Ik eet vanavond bij Lotte.','Esta noche ceno en casa de Lotte.']],
+ trap:'«A» y «en» no tienen una sola traducción. Si te mueves hacia un destino, naar. Si estás con una persona o en su casa, bij: «Ik ben in mijn moeder» no existe. Y «estar en casa» es thuis, sin preposición.',
+ opts:['naar','bij','uit','in'],
+ why:{naar:'Movimiento hacia un destino → naar.',bij:'Con una persona, en su casa o en una empresa → bij.',uit:'Procedencia: de dónde viene o sale → uit.','in':'Dentro de un sitio, una ciudad o un país → in.'},
+ items:[
+  ['Ik ga morgen ___ Amsterdam.','naar','Mañana voy a Ámsterdam.'],
+  ['Ik kom ___ Spanje.','uit','Soy de España.'],
+  ['Ze werkt ___ Philips.','bij','Trabaja en Philips.'],
+  ['Ik woon ___ Delft.','in','Vivo en Delft.'],
+  ['Vanavond eet ik ___ mijn ouders.','bij','Esta noche ceno en casa de mis padres.'],
+  ['We gaan ___ huis.','naar','Nos vamos a casa.'],
+  ['Hij stapt ___ de bus.','uit','Se baja del autobús.'],
+  ['De kinderen gaan ___ school.','naar','Los niños van al colegio.'],
+  ['Ik ben ___ de dokter.','bij','Estoy en el médico.'],
+  ['Zij komt ___ Italië.','uit','Es de Italia.'],
+  ['Ik fiets ___ mijn werk.','naar','Voy en bici al trabajo.'],
+  ['Mijn broer woont ___ Madrid.','in','Mi hermano vive en Madrid.'],
+  ['Ik haal de melk ___ de koelkast.','uit','Saco la leche de la nevera.'],
+  ['Kom je vanavond ___ mij eten?','bij','¿Vienes esta noche a cenar a mi casa?']
+ ]});
+
+addLesson({id:'demost',n:'Deze, dit, die, dat',gen:'demost',bank:[{sk:'demost'}],
+ rule:'Cerca: deze con palabras de de y dit con palabras de het. Lejos: die con de y dat con het. En plural, siempre deze o die.',
+ tab:[['este coche','deze auto'],['esta casa','dit huis'],['ese coche','die auto'],['esa casa','dat huis'],['estos libros, esos libros','deze boeken, die boeken']],
+ ex:[['Deze fiets is van mij.','Esta bici es mía.'],['Dat huis is te koop.','Esa casa está en venta.']],
+ trap:'El español elige por género (este, esta). El neerlandés elige por de o het: tienes que saber el artículo de la palabra. Y dat es también el «eso» suelto: Dat is goed.',
+ opts:['Deze','Dit','Die','Dat'],
+ why:{deze:'Cerca, y palabra de de (o plural) → deze.',dit:'Cerca, y palabra de het → dit.',die:'Lejos, y palabra de de (o plural) → die.',dat:'Lejos, y palabra de het → dat.'}});
+
+addLesson({id:'adj_e',n:'El adjetivo: con -e o sin -e',gen:'adj_e',bank:[{sk:'adj_e'}],
+ rule:'Delante de un sustantivo, el adjetivo lleva -e casi siempre. Solo va sin -e con palabras de het en singular y con een, geen o sin artículo. Detrás del verbo nunca lleva -e.',
+ tab:[['la casa grande','het grote huis'],['una casa grande','een groot huis'],['el coche grande','de grote auto'],['un coche grande','een grote auto'],['casas grandes','grote huizen'],['La casa es grande.','Het huis is groot.']],
+ ex:[['Ik heb een nieuwe fiets.','Tengo una bici nueva.'],['Dat is een mooi boek.','Es un libro bonito.']],
+ trap:'En español el adjetivo va detrás y concuerda en género y número. Aquí va delante y solo hay dos formas. El fallo típico es poner la -e detrás del verbo: «Het huis is grote» no vale.',
+ short:'Delante del sustantivo, con -e; salvo palabra de het en singular con een, geen o sin artículo.'});
+
+addLesson({id:'pron',n:'Hem, haar, mij, jou: a quién',bank:[{sk:'pron'}],
+ rule:'Detrás del verbo o de una preposición se usa la forma de objeto: mij, jou, hem, haar, ons, jullie, hen.',
+ tab:[['me, a mí','mij'],['te, a ti','jou'],['lo, a él','hem'],['la, a ella','haar'],['nos','ons'],['os','jullie'],['los, a ellos','hen']],
+ ex:[['Ik zie hem elke dag.','Lo veo todos los días.'],['Kun je mij helpen?','¿Puedes ayudarme?'],['Dit is voor jou.','Esto es para ti.']],
+ trap:'En español el pronombre va delante del verbo («lo veo»). Aquí va detrás: Ik zie hem. Y no mezcles sujeto y objeto: hij (él) hace la acción; hem (lo) la recibe.',
+ short:'Detrás del verbo o de una preposición, la forma de objeto: mij, jou, hem, haar, ons, jullie, hen.'});
+
+/* ---- js/content/les-2.js ---- */
+/* Woorden · lecciones de gramática (2 de 2) */
+
+addLesson({id:'separables',n:'Verbos separables: opbellen → ik bel op',
+ rule:'En presente, la partícula (op, uit, mee, aan, in…) se separa del verbo y se va al final de la frase. En infinitivo va pegada.',
+ tab:[['Llamo a mi madre.','Ik bel mijn moeder op.'],['Me levanto temprano.','Ik sta vroeg op.'],['¿Te vienes?','Kom je mee?'],['Quiero llamarte.','Ik wil je opbellen.']],
+ ex:[['Ik neem mijn fiets mee.','Me llevo la bici.'],['Hij maakt de keuken schoon.','Limpia la cocina.']],
+ trap:'En español no hay nada parecido, y lo normal es olvidarse la partícula o dejarla pegada: «Ik opbel mijn moeder» no vale. El verbo va segundo; la partícula, al final.',
+ short:'El verbo conjugado va segundo y la partícula se va al final.',
+ items:[
+  ['Ik ___. (opbellen · mijn moeder)','bel mijn moeder op','Llamo a mi madre.',['opbel mijn moeder','bel op mijn moeder']],
+  ['Hij ___. (opstaan · vroeg)','staat vroeg op','Se levanta temprano.',['opstaat vroeg','staat op vroeg']],
+  ['We ___. (uitgaan · vanavond)','gaan vanavond uit','Esta noche salimos.',['uitgaan vanavond','gaan uit vanavond']],
+  ['Ik ___. (meenemen · mijn fiets)','neem mijn fiets mee','Me llevo la bici.',['meeneem mijn fiets','neem mee mijn fiets']],
+  ['De trein ___. (aankomen · nu)','komt nu aan','El tren llega ahora.',['aankomt nu','komt aan nu']],
+  ['Zij ___. (invullen · het formulier)','vult het formulier in','Rellena el formulario.',['invult het formulier','vult in het formulier']],
+  ['Ik ___. (schoonmaken · de keuken)','maak de keuken schoon','Limpio la cocina.',['schoonmaak de keuken','maak schoon de keuken']],
+  ['Wij ___. (afspreken · morgen)','spreken morgen af','Quedamos mañana.',['afspreken morgen','spreken af morgen']],
+  ['Hij ___. (opruimen · zijn kamer)','ruimt zijn kamer op','Recoge su cuarto.',['opruimt zijn kamer','ruimt op zijn kamer']],
+  ['Ik ___. (uitnodigen · mijn buren)','nodig mijn buren uit','Invito a mis vecinos.',['uitnodig mijn buren','nodig uit mijn buren']],
+  ['Zij ___. (aanzetten · de tv)','zet de tv aan','Enciende la tele.',['aanzet de tv','zet aan de tv']],
+  ['Ik wil je morgen ___.','opbellen','Quiero llamarte mañana.',['bellen op','op bellen'],'Con un modal, el verbo va en infinitivo y entonces la partícula va pegada: opbellen.']
+ ]});
+
+addLesson({id:'participio',n:'El perfecto: ik heb gewerkt',
+ rule:'El perfecto es hebben (o zijn) + participio, y el participio va al final. Participio regular: ge + raíz + t o d. Lleva -t si la raíz acaba en una consonante de ’t kofschip (t, k, f, s, ch, p); si no, -d.',
+ tab:[['he trabajado','ik heb gewerkt'],['he vivido','ik heb gewoond'],['he hecho','ik heb gemaakt'],['he oído','ik heb gehoord'],['he pagado','ik heb betaald']],
+ ex:[['Ik heb gisteren gewerkt.','Ayer trabajé.'],['We hebben in Spanje gewoond.','Hemos vivido en España.']],
+ trap:'Dos cosas que en español no pasan: el participio se va al final de la frase («Ik heb gewerkt gisteren» no vale), y los verbos que empiezan por be-, ge-, ver- u ont- no añaden ge-: betaald, verteld.',
+ short:'ge + raíz + t tras t, k, f, s, ch, p; si no, + d.',
+ items:[
+  ['werken → ik heb ___','gewerkt','he trabajado',['gewerkd','gewerken'],'La raíz werk acaba en k, que está en ’t kofschip → -t.'],
+  ['wonen → ik heb ___','gewoond','he vivido',['gewoont','gewonen'],'La raíz woon acaba en n → -d.'],
+  ['maken → ik heb ___','gemaakt','he hecho',['gemaakd','gemaken'],'La raíz maak acaba en k → -t.'],
+  ['horen → ik heb ___','gehoord','he oído',['gehoort','gehoren'],'La raíz hoor acaba en r → -d.'],
+  ['koken → ik heb ___','gekookt','he cocinado',['gekookd','gekoken'],'La raíz kook acaba en k → -t.'],
+  ['leren → ik heb ___','geleerd','he aprendido',['geleert','geleren'],'La raíz leer acaba en r → -d.'],
+  ['fietsen → ik heb ___','gefietst','he ido en bici',['gefietsd','gefietsen'],'La raíz fiets acaba en s → -t.'],
+  ['spelen → ik heb ___','gespeeld','he jugado',['gespeelt','gespelen'],'La raíz speel acaba en l → -d.'],
+  ['betalen → ik heb ___','betaald','he pagado',['gebetaald','betaalt'],'Empieza por be-: no lleva ge-. Y la raíz acaba en l → -d.'],
+  ['wachten → ik heb ___','gewacht','he esperado',['gewachtt','gewachten'],'La raíz ya acaba en t: no se añade otra.'],
+  ['luisteren → ik heb ___','geluisterd','he escuchado',['geluistert','geluisteren'],'La raíz luister acaba en r → -d.'],
+  ['vertellen → ik heb ___','verteld','he contado',['geverteld','vertelt'],'Empieza por ver-: no lleva ge-.'],
+  ['Ik heb gisteren ___.','hard gewerkt','Ayer trabajé mucho.',['gewerkt hard'],'El participio va al final de la frase.'],
+  ['reizen → ik heb ___','gereisd','he viajado',['gereist','gereizen'],'Manda la letra del infinitivo: reizen tiene z, que no está en ’t kofschip → -d.'],
+  ['leven → ik heb ___','geleefd','he vivido',['geleeft','geleven'],'Manda la letra del infinitivo: leven tiene v, que no está en ’t kofschip → -d.']
+ ]});
+
+addLesson({id:'hebzijn',n:'El perfecto: hebben o zijn',bank:[{sk:'hebzijn'}],
+ rule:'Casi todos los verbos hacen el perfecto con hebben. Van con zijn los de movimiento hacia un destino y los de cambio de estado: gaan, komen, worden, beginnen, blijven y el propio zijn.',
+ tab:[['he comido','ik heb gegeten'],['he trabajado','ik heb gewerkt'],['he ido','ik ben gegaan'],['he llegado','ik ben aangekomen'],['me he quedado','ik ben gebleven'],['he estado','ik ben geweest']],
+ ex:[['Ik heb een boek gelezen.','He leído un libro.'],['Ik ben naar Amsterdam gegaan.','He ido a Ámsterdam.']],
+ trap:'En español el perfecto va siempre con «haber», y por eso «Ik heb gegaan» es de los errores más frecuentes. Pregúntate: ¿me muevo hacia un sitio, o cambia algo? Entonces, zijn.',
+ conf:{ben:'heb',heb:'ben',is:'heeft',heeft:'is',zijn:'hebben',hebben:'zijn',bent:'hebt',hebt:'bent'},
+ whyFn:function(g){ return /^(ben|bent|is|zijn|was|waren)$/i.test(g.a)?'Hay movimiento hacia un destino o un cambio de estado → zijn.':'No hay movimiento hacia un destino ni cambio de estado → hebben.'; }});
+
+addLesson({id:'wantomdat',n:'Want y omdat: dos maneras de decir «porque»',
+ rule:'Las dos significan «porque». Detrás de want, la frase sigue en su orden normal. Detrás de omdat, el verbo se va al final.',
+ tab:[['…porque estoy enfermo','…want ik ben ziek'],['…porque estoy enfermo','…omdat ik ziek ben'],['…porque no tengo tiempo','…want ik heb geen tijd'],['…porque no tengo tiempo','…omdat ik geen tijd heb']],
+ ex:[['Ik blijf thuis, want ik ben ziek.','Me quedo en casa porque estoy enfermo.'],['Ik blijf thuis omdat ik ziek ben.','Me quedo en casa porque estoy enfermo.']],
+ trap:'En español «porque» no cambia nada en la frase. Con omdat sí: el verbo salta al final. Mira dónde está el verbo y sabrás cuál toca.',
+ opts:['want','omdat'],
+ why:{want:'El verbo está en su sitio normal, justo detrás del sujeto → want.',omdat:'El verbo está al final → omdat.'},
+ items:[
+  ['Ik blijf thuis, ___ ik ben ziek.','want','Me quedo en casa porque estoy enfermo.'],
+  ['Ik blijf thuis ___ ik ziek ben.','omdat','Me quedo en casa porque estoy enfermo.'],
+  ['Hij komt niet, ___ hij heeft geen tijd.','want','No viene porque no tiene tiempo.'],
+  ['Hij komt niet ___ hij geen tijd heeft.','omdat','No viene porque no tiene tiempo.'],
+  ['Ik leer Nederlands ___ ik in Delft woon.','omdat','Aprendo neerlandés porque vivo en Delft.'],
+  ['Ik leer Nederlands, ___ ik woon in Delft.','want','Aprendo neerlandés porque vivo en Delft.'],
+  ['Ze is moe ___ ze slecht geslapen heeft.','omdat','Está cansada porque ha dormido mal.'],
+  ['Ze is moe, ___ ze heeft slecht geslapen.','want','Está cansada porque ha dormido mal.'],
+  ['Ik neem de fiets ___ de bus te duur is.','omdat','Cojo la bici porque el autobús es demasiado caro.'],
+  ['Ik neem de fiets, ___ de bus is te duur.','want','Cojo la bici porque el autobús es demasiado caro.'],
+  ['Hij is blij ___ hij morgen vrij is.','omdat','Está contento porque mañana libra.'],
+  ['Hij is blij, ___ hij is morgen vrij.','want','Está contento porque mañana libra.'],
+  ['Ik eet niets, ___ ik heb geen honger.','want','No como nada porque no tengo hambre.'],
+  ['Ik eet niets ___ ik geen honger heb.','omdat','No como nada porque no tengo hambre.']
+ ]});
+
+addLesson({id:'subord',n:'Dat, als, of: el verbo al final',
+ rule:'Detrás de dat, omdat, als, wanneer y of empieza una frase subordinada, y en ella el verbo conjugado va al final.',
+ tab:[['Creo que está enfermo.','Ik denk dat hij ziek is.'],['Si tengo tiempo, voy.','Als ik tijd heb, kom ik.'],['No sé si viene.','Ik weet niet of hij komt.'],['Dice que mañana trabaja.','Hij zegt dat hij morgen werkt.']],
+ ex:[['Ik denk dat het goed is.','Creo que está bien.'],['Als het regent, blijf ik thuis.','Si llueve, me quedo en casa.']],
+ trap:'En español la frase con «que» lleva el orden de siempre. Aquí no: «Ik denk dat hij is ziek» es el error típico. Tras dat, el verbo espera hasta el final.',
+ short:'Detrás de dat, als u of, el verbo conjugado va al final.',
+ items:[
+  ['Ik denk dat hij ___.','ziek is','Creo que está enfermo.',['is ziek']],
+  ['Ze zegt dat ze ___.','geen tijd heeft','Dice que no tiene tiempo.',['heeft geen tijd']],
+  ['Als ik ___, kom ik.','tijd heb','Si tengo tiempo, voy.',['heb tijd']],
+  ['Ik weet dat jij ___.','in Delft woont','Sé que vives en Delft.',['woont in Delft']],
+  ['Hij zegt dat hij ___.','morgen komt','Dice que viene mañana.',['komt morgen']],
+  ['Ik weet niet of ze ___.','thuis is','No sé si está en casa.',['is thuis']],
+  ['Ik hoop dat het ___.','mooi weer wordt','Espero que haga buen tiempo.',['wordt mooi weer']],
+  ['Als het ___, blijf ik thuis.','hard regent','Si llueve mucho, me quedo en casa.',['regent hard']],
+  ['Ik vind dat de les ___.','leuk is','Me parece que la clase es divertida.',['is leuk']],
+  ['Ze vraagt of je ___.','koffie wilt','Pregunta si quieres café.',['wilt koffie']],
+  ['Ik denk dat we ___.','te laat zijn','Creo que llegamos tarde.',['zijn te laat']],
+  ['Hij weet dat ik ___.','Nederlands leer','Sabe que estoy aprendiendo neerlandés.',['leer Nederlands']]
+ ]});
+
+addLesson({id:'imperfecto',n:'El pasado: werkte, woonde',bank:[{sk:'pasado',re:/(te|de|ten|den)$/}],
+ rule:'El pasado regular es raíz + te (plural: ten) si la raíz acaba en una consonante de ’t kofschip (t, k, f, s, ch, p); si no, raíz + de (plural: den).',
+ tab:[['trabajé, trabajaba','ik werkte'],['viví, vivía','ik woonde'],['trabajamos','wij werkten'],['vivimos','wij woonden'],['esperé','ik wachtte']],
+ ex:[['Gisteren werkte ik thuis.','Ayer trabajé en casa.'],['We woonden drie jaar in Delft.','Vivimos tres años en Delft.']],
+ trap:'El español distingue «trabajé» y «trabajaba»; el neerlandés usa la misma forma para las dos. Y solo hay dos formas en total: una para el singular y otra para el plural.',
+ whyFn:function(g){ return /(te|ten)$/.test(g.a)?'La raíz acaba en una consonante de ’t kofschip → -te (plural: -ten).':'La raíz no acaba en consonante de ’t kofschip → -de (plural: -den).'; }});
+
+addLesson({id:'compar',n:'Más que, el más: comparar',gen:'compar',bank:[{sk:'compar'}],
+ rule:'Comparativo: adjetivo + -er, y «que» es dan. Superlativo: adjetivo + -st. No se usa meer delante del adjetivo, como en español.',
+ tab:[['más grande que','groter dan'],['más caro','duurder'],['el más grande','de grootste'],['mejor, el mejor','beter, de beste'],['igual de grande que','even groot als']],
+ ex:[['Mijn fiets is sneller dan jouw fiets.','Mi bici es más rápida que la tuya.'],['Dit is het mooiste huis.','Esta es la casa más bonita.']],
+ trap:'«Más grande» no es «meer groot»: es una sola palabra, groter. Y el «que» de las comparaciones es dan, no dat ni als.',
+ short:'Comparativo: -er + dan. Superlativo: -st. Nunca «meer» + adjetivo.'});
+
+addLesson({id:'dimin',n:'Diminutivos: huisje, boompje',bank:[{sk:'dimin'}],
+ rule:'El diminutivo se hace con -je y es siempre palabra de het. Según cómo acabe la palabra, es -je, -tje, -pje, -etje o -kje.',
+ tab:[['la casita','het huisje'],['la mesita','het tafeltje'],['el arbolito','het boompje'],['el hombrecito','het mannetje'],['una cervecita','een biertje']],
+ ex:[['Wil je een kopje koffie?','¿Quieres una taza de café?'],['Een momentje!','¡Un momentito!']],
+ trap:'En español el diminutivo es opcional y cariñoso. En neerlandés se usa todo el rato (een biertje, een momentje) y cambia el artículo: de tafel, pero het tafeltje.',
+ short:'Diminutivo en -je (o -tje, -pje, -etje, -kje), y siempre con het.'});
+
+addLesson({id:'spell',n:'El presente: cuidado con la ortografía',bank:[{sk:'presente'},{sk:'spell'}],
+ rule:'Al quitar -en, la raíz tiene que sonar igual. Vocal larga: se escribe doble (lopen → ik loop). Doble consonante: se queda en una (zitten → ik zit). Y z y v pasan a s y f (lezen → ik lees, leven → ik leef).',
+ tab:[['yo camino','ik loop (lopen)'],['yo me siento','ik zit (zitten)'],['yo leo','ik lees (lezen)'],['yo vivo','ik leef (leven)'],['él encuentra','hij vindt (vinden)']],
+ ex:[['Ik lees elke avond.','Leo todas las noches.'],['Hij vindt het leuk.','Le gusta.']],
+ trap:'En español escribes como suena y ya. Aquí la raíz cambia de letras para conservar el sonido, y con raíz en -d se añade igualmente la t: hij vindt, hij wordt.',
+ short:'La raíz tiene que sonar igual que en el infinitivo: se ajustan las letras.'});
+
+addLesson({id:'omte',n:'Te + infinitivo, om … te, o nada',bank:[{sk:'teinf'}],
+ rule:'Tras un verbo modal (kunnen, moeten, willen, mogen, gaan, zullen), infinitivo sin te. Tras casi todos los demás (proberen, vergeten, beginnen, hopen), te + infinitivo. Para decir «para», om … te.',
+ tab:[['Quiero venir.','Ik wil komen.'],['Intento venir.','Ik probeer te komen.'],['Voy a la tienda a comprar pan.','Ik ga naar de winkel om brood te kopen.'],['Es difícil de entender.','Het is moeilijk te begrijpen.']],
+ ex:[['Ik vergeet altijd te bellen.','Siempre me olvido de llamar.'],['Ik leer Nederlands om hier te werken.','Aprendo neerlandés para trabajar aquí.']],
+ trap:'El español pone «a», «de», «para» o nada delante del infinitivo. El neerlandés solo tiene te, om … te o nada, y depende del primer verbo. «Ik wil te komen» es el fallo clásico.',
+ short:'Tras un modal, infinitivo sin te; tras los demás verbos, te; para decir «para», om … te.'});
+
+addLesson({id:'reflex',n:'Verbos reflexivos: zich',bank:[{sk:'reflex',a:['me','je','zich','ons']}],
+ rule:'El pronombre reflexivo va detrás del verbo conjugado: me, je, zich, ons.',
+ tab:[['me equivoco','ik vergis me'],['te equivocas','jij vergist je'],['se equivoca','hij, zij vergist zich'],['nos equivocamos','wij vergissen ons'],['se equivocan','zij vergissen zich'],['usted se equivoca','u vergist zich']],
+ ex:[['Ik voel me goed.','Me encuentro bien.'],['Hij herinnert zich alles.','Se acuerda de todo.']],
+ trap:'En español el pronombre va delante («me acuerdo»); aquí, detrás: Ik herinner me. Y no todos coinciden: «levantarse» es opstaan, sin zich; «acordarse» es zich herinneren.',
+ opts:['me','je','zich','ons'],
+ why:{me:'ik → me.',je:'jij y jullie → je.',zich:'hij, zij, u y zij (ellos) → zich.',ons:'wij → ons.'}});
+
+addLesson({id:'relat',n:'Die o dat: el «que» relativo',bank:[{sk:'relat',a:['die','dat']}],
+ rule:'El «que» que explica un sustantivo es die para las palabras de de y para todos los plurales, y dat para las palabras de het en singular.',
+ tab:[['el hombre que vive aquí','de man die hier woont'],['la casa que compro','het huis dat ik koop'],['los libros que leo','de boeken die ik lees'],['la chica que canta','het meisje dat zingt']],
+ ex:[['De fiets die ik heb, is oud.','La bici que tengo es vieja.'],['Het boek dat ik lees, is goed.','El libro que leo es bueno.']],
+ trap:'En español «que» sirve para todo. Aquí depende del artículo de la palabra anterior. Y como es una subordinada, el verbo va al final: de man die hier woont.',
+ opts:['die','dat'],
+ why:{die:'Se refiere a una palabra de de, o a un plural → die.',dat:'Se refiere a una palabra de het en singular → dat.'}});
+
+addLesson({id:'vast',n:'Verbos con su preposición',bank:[{pick:function(g){ return /prep_vast/.test(g.k); },from:'prep'}],
+ rule:'Muchos verbos llevan una preposición fija que no coincide con la del español. Se aprenden juntos, como una sola pieza.',
+ tab:[['esperar a','wachten op'],['pensar en','denken aan'],['escuchar','luisteren naar'],['mirar','kijken naar'],['querer, gustar','houden van'],['soñar con','dromen van'],['hablar de','praten over']],
+ ex:[['Ik wacht op de bus.','Espero el autobús.'],['Ik denk aan jou.','Pienso en ti.']],
+ trap:'No traduzcas la preposición del español: «pensar en» no es «denken in», es denken aan; «esperar a» es wachten op.',
+ short:'El verbo y su preposición se aprenden juntos, como una sola pieza.'});
+
+addLesson({id:'er',n:'La palabra er',bank:[{sk:'er'}],
+ rule:'Er no tiene traducción fija. Sirve para decir «hay» (er is, er zijn), para un «allí» sin énfasis y para referirse a algo ya dicho cuando das una cantidad.',
+ tab:[['Hay un hombre en la puerta.','Er staat een man voor de deur.'],['Hay mucha gente.','Er zijn veel mensen.'],['Tengo dos.','Ik heb er twee.'],['Vivo allí.','Ik woon er.']],
+ ex:[['Er is geen melk meer.','Ya no queda leche.'],['Hoeveel kinderen heb je? Ik heb er drie.','¿Cuántos hijos tienes? Tengo tres.']],
+ trap:'En español no dices nada donde el neerlandés pone er: «Tengo dos» es Ik heb er twee. Si falta, la frase se queda coja.',
+ short:'Er: para «hay», para «allí» sin énfasis y con cantidades.'});
+
+addLesson({id:'cuant',n:'Todo, todos, cada, nadie',bank:[{sk:'cuant'}],
+ rule:'Alles = todo (cosas). Alle + plural = todos los. Allemaal = todos, suelto. Iedereen = todo el mundo, con el verbo en singular. Elke y elk = cada.',
+ tab:[['Lo sé todo.','Ik weet alles.'],['todos los alumnos','alle studenten'],['Estamos todos.','We zijn er allemaal.'],['Todo el mundo lo sabe.','Iedereen weet het.'],['cada día','elke dag'],['todo el día','de hele dag']],
+ ex:[['Alle winkels zijn dicht.','Todas las tiendas están cerradas.'],['Iedereen is welkom.','Todo el mundo es bienvenido.']],
+ trap:'«Todo» se reparte en cinco palabras. Las dos confusiones típicas: alles (cosas) frente a alle (delante de un plural), y «todo el día», que no es «alle dag» sino de hele dag.',
+ short:'alles (cosas) · alle + plural · allemaal (suelto) · iedereen (personas) · elke, elk (cada) · de hele (entero).'});
+
+addLesson({id:'pasiva',n:'La pasiva: wordt gemaakt',bank:[{sk:'pasiva'}],
+ rule:'En presente y pasado, worden + participio (wordt gebouwd, werd gebouwd). En perfecto, zijn + participio (is gebouwd). Quien lo hace se dice con door.',
+ tab:[['La casa se construye.','Het huis wordt gebouwd.'],['La casa se construyó.','Het huis werd gebouwd.'],['La casa ha sido construida.','Het huis is gebouwd.'],['por un arquitecto','door een architect'],['Aquí se habla neerlandés.','Hier wordt Nederlands gesproken.']],
+ ex:[['De brief wordt morgen verstuurd.','La carta se envía mañana.'],['Het jacht is in Nederland gebouwd.','El yate se ha construido en Holanda.']],
+ trap:'El español prefiere «se» («se habla»). El neerlandés usa la pasiva con worden mucho más. Y en el perfecto basta is gebouwd: no se dice «is gebouwd geworden».',
+ short:'Presente y pasado con worden; perfecto con zijn; el agente, con door.'});
 
 /* ---- js/content/mios.js ---- */
 /* Tus errores: frases sacadas de los textos que Javier ha mandado para corregir (4A, 4B y el texto de clase sobre Vigo).
@@ -3451,3 +3930,154 @@ addVerbs([
 ['trakteren','invitar (pagar o llevar algo para todos)','trakteerde','trakteerden','getrakteerd','hebben'],['thuiswerken','trabajar desde casa','werkte thuis','werkten thuis','thuisgewerkt','hebben'],
 ['sneeuwen','nevar','sneeuwde','sneeuwden','gesneeuwd','hebben'],['waaien','soplar (el viento)','waaide|woei','waaiden|woeien','gewaaid','hebben']
 ]);
+
+/* ---- js/content/zz-order.js ---- */
+/* Woorden · el orden de lo básico, puesto a mano. Primero lo que se usa todos los días; lo raro, al final.
+   Cada línea son las cinco palabras de una ronda. */
+
+/* palabras que faltaban y son de primera necesidad */
+addVocab('familie',null,1,'de naam=el nombre;de meneer=el señor;de mevrouw=la señora');
+addVocab('huis',null,1,'het adres=la dirección (de casa)');
+addVocab('studie',null,1,'het examen=el examen');
+addVocab('expresiones',null,1,'Hallo!=¡Hola! (neutro);Goedemiddag!=¡Buenas tardes!;Sorry!=¡Perdón!;Ja, graag.=Sí, por favor.;Nee, dank je.=No, gracias.;Tot later!=¡Hasta luego!;Hoe heet je?=¿Cómo te llamas?;Waar kom je vandaan?=¿De dónde eres?;Ik kom uit Spanje.=Soy de España.;Hoe laat is het?=¿Qué hora es?;Mag ik de rekening?=¿Me trae la cuenta?;Kunt u langzamer praten?=¿Puede hablar más despacio?;Dag!=¡Adiós! (también: ¡hola!)');
+addVocab('bijwoorden',null,1,'ja=sí;nee=no');
+
+/* ---------- nivel 1: lo imprescindible ---------- */
+setCore(1,`d man; d vrouw; h kind; d jongen; h meisje
+d vader; d moeder; d broer; d zus; d familie
+groot; klein; goed; slecht; mooi
+h water; h brood; d koffie; d melk; d thee
+h huis; d kamer; d deur; d tafel; d stoel
+d dag; d week; d maand; h jaar; h uur
+nieuw; oud; lekker; leuk; duur
+d kaas; h vlees; d vis; h ei; d appel
+d stad; d straat; d winkel; d supermarkt; h station
+d fiets; d auto; d trein; d bus; d tram
+warm; koud; moe; ziek; blij
+h werk; d school; d les; h boek; d taal
+d naam; d vriend; d vriendin; d collega; d mensen
+d ochtend; d middag; d avond; d nacht; h weekend
+h geld; d prijs; d euro; d rekening; d boodschappen
+h hoofd; d hand; h oog; d mond; d voet
+makkelijk; moeilijk; snel; langzaam; druk
+h fruit; d groente; d aardappel; d rijst; d soep
+h bier; d wijn; h ontbijt; d lunch; h avondeten
+d keuken; h bed; h raam; d badkamer; h toilet
+rood; blauw; groen; geel; zwart
+wit; lang; kort; vol; leeg
+d kleren; d jas; d broek; d schoen; d tas
+h weer; d zon; d regen; d wind; d sneeuw
+d telefoon; d sleutel; d computer; h ding; d foto
+d ouders; d zoon; d dochter; d opa; d oma
+h woord; d vraag; h antwoord; d zin; h adres
+belangrijk; klaar; vrij; zeker; nodig
+h centrum; d markt; h restaurant; h café; h ziekenhuis
+d hond; d kat; d vogel; h paard; h dier
+jong; rustig; gezellig; aardig; open
+h leven; d wereld; h land; h probleem; h idee
+h glas; h bord; h mes; d vork; d lepel
+schoon; vies; goedkoop; gezond; kapot
+d dokter; d pijn; d huisarts; d tandarts; d apotheek
+h kantoor; d baas; d baan; d afspraak; d vergadering
+d zee; h strand; d boom; d bloem; h bos
+d tuin; d bank; d kast; d lamp; d trap
+d boter; d suiker; h zout; d kip; d banaan
+d reis; d vakantie; h vliegtuig; h hotel; h kaartje`);
+
+/* ---------- nivel 2: el día a día ---------- */
+setCore(2,`h gezicht; d neus; h oor; h haar; d tand
+d arm; h been; d rug; d buik; d vinger
+d trui; h T-shirt; d jurk; d sok; d bril
+bruin; oranje; roze; grijs; paars
+d tomaat; d ui; d sla; d wortel; d knoflook
+d pasta; d saus; d peper; d olie; d boterham
+h broodje; d taart; h koekje; d chocolade; h ijsje
+h sap; d fles; h kopje; d pan; d oven
+d woonkamer; d slaapkamer; d koelkast; d douche; d wasmachine
+d muur; d vloer; h dak; d verdieping; d buren
+d huur; d woning; h appartement; h gebouw; d lift
+zoet; zout; zuur; vers; heet
+h dorp; h plein; d brug; h park; d kerk
+d hoek; d ingang; d uitgang; d bushalte; d gracht
+d bakker; d slager; d kapper; h postkantoor; d bioscoop
+d minuut; h kwartier; d datum; d verjaardag; h feest
+d lente; d zomer; d herfst; d winter; h seizoen
+licht; donker; hoog; laag; dik
+zwaar; hard; zacht; breed; dun
+d oom; d tante; d neef; d nicht; d baby
+h gezin; d partner; d gast; d buurt; d buurman
+getrouwd; lief; boos; bang; trots
+interessant; grappig; saai; lastig; raar
+tevreden; verdrietig; zenuwachtig; verliefd; gelukkig
+d student; d docent; d cursus; h huiswerk; h examen
+d fout; h voorbeeld; d betekenis; d uitspraak; h niveau
+d pen; h papier; h woordenboek; d oefening; h cijfer
+h bedrijf; d klant; h salaris; h contract; d e-mail
+h project; d ervaring; d opdracht; d pauze; d werkdag
+h beroep; d leraar; d kok; d verkoper; d politieagent
+d koffer; h paspoort; d kaart; d vlucht; h vliegveld
+d metro; d taxi; h perron; h verkeer; d route
+d berg; d rivier; h eiland; d lucht; h meer
+d koe; h varken; h schaap; d muis; h konijn
+d maan; d ster; d wolk; d storm; d temperatuur
+d gezondheid; d griep; d koorts; h medicijn; d verzekering
+h hart; h bloed; d keel; d schouder; d knie
+d krant; h nieuws; d film; d muziek; h lied
+h cadeau; d grap; d droom; h spel; d hobby
+h voetbal; d wedstrijd; h team; d bal; h zwembad
+d app; h bericht; h internet; d laptop; h wachtwoord
+h scherm; d batterij; d wifi; h nummer; d website
+h begin; h einde; d manier; d reden; d kans
+h verschil; d keuze; d mening; h plan; d waarheid
+h gevoel; d liefde; d angst; d hoop; h geluk
+h gesprek; d ruzie; d relatie; d kennis; d vriendschap
+h afval; d handdoek; d zeep; d deken; h kussen
+d korting; d aanbieding; d bon; d kassa; d portemonnee
+d gemeente; d politie; d brief; d post; h formulier
+sterk; zwak; slim; dom; rijk
+veilig; gevaarlijk; normaal; bijzonder; prachtig
+d toekomst; h verleden; d geschiedenis; d eeuw; h moment
+d plek; d richting; d afstand; d grens; h buitenland
+d meneer; d mevrouw; d mens; d volwassene; d inwoner`);
+
+/* ---------- verbos: primero los que se usan en cada frase ---------- */
+setOrder('verbs',`zijn; hebben; gaan; komen; doen; kunnen; willen; moeten; mogen; maken; zeggen; weten; zien; geven; nemen
+eten; drinken; werken; wonen; heten; praten; spreken; vragen; kijken; luisteren; lezen; schrijven; leren; begrijpen; denken
+vinden; kopen; betalen; slapen; lopen; fietsen; rijden; blijven; staan; zitten; liggen; helpen; beginnen; stoppen; wachten
+zoeken; krijgen; brengen; halen; koken; spelen; bellen; sturen; kennen; houden; worden; laten; vergeten; proberen; gebruiken
+horen; voelen; vertellen; hopen; geloven; leven; reizen; zwemmen; antwoorden; verkopen; opstaan; vertrekken; vallen; winnen; verliezen`);
+
+/* ---------- países: los que más vas a nombrar ---------- */
+setOrder('landen',`Nederland; Spanje; Duitsland; België; Frankrijk; Engeland; Italië; Portugal; de Verenigde Staten; China; Rusland; Marokko; Turkije; Polen; het Verenigd Koninkrijk
+Europa; Griekenland; Mexico; Argentinië; Colombia; Brazilië; Japan; India; Ierland; Zwitserland; Oostenrijk; Zweden; Noorwegen; Denemarken; Oekraïne
+Suriname; Indonesië; Canada; Australië; Chili; Peru; Venezuela; Cuba`);
+
+/* ---------- expresiones: lo que se oye en la calle ---------- */
+setOrder('expr',`Hallo!; Hoi!; Goedemorgen!; Goedemiddag!; Goedenavond!; Doei!; Tot ziens!; Dank je wel.; Alsjeblieft.; Graag gedaan.
+Sorry!; Ja, graag.; Nee, dank je.; Hoe gaat het?; Het gaat goed.; Tot morgen!; Tot straks!; Tot later!; Hoe heet je?; Waar kom je vandaan?
+Ik kom uit Spanje.; Ik begrijp het niet.; Kun je dat herhalen?; Spreekt u Engels?; Ik spreek een beetje Nederlands.; Ik weet het niet.; Wat betekent dat?; Hoe schrijf je dat?; Kunt u langzamer praten?; Pardon?
+Wat kost dat?; Mag ik pinnen?; Ik wil graag betalen.; Mag ik de rekening?; Waar is het toilet?; Kunt u mij helpen?; Mag ik iets vragen?; Hoe laat is het?; Geen probleem.; Prima!
+Klopt!; Echt?; Wat leuk!; Wat jammer!; Wat erg!; Het spijt me.; Eet smakelijk!; Proost!; Gefeliciteerd!; Succes!
+Beterschap!; Fijne dag!; Fijn weekend!; Fijne avond!; Welkom!; Slaap lekker!; Welterusten!; Even wachten.; Ik kom eraan.; Ik ben onderweg.
+Sorry dat ik te laat ben.; Geen idee.; Het maakt niet uit.; Dat is waar.; Ik denk het wel.; Ik denk het niet.; Dat hangt ervan af.; Wat bedoel je?; Zeg het maar.; Anders nog iets?
+Dat was het.; Doe maar.; Laat maar.; Geen zorgen.; Komt goed.; Kan gebeuren.; Veel plezier!; Sterkte!; Goed zo!; Lekker bezig!
+Ik heb er zin in.; Ik snap het.; Kom op!; Hoe was je weekend?; Lekker weer, hè?; Tot zo!; Tot volgende week!; Doe de groeten!; Mag ik even?; Even denken…
+Dag!; Van harte!; Gezondheid!; Werk ze!; Hoezo?; Nou ja…; Nee joh!; Je meent het!; Tof!; Gaaf!`);
+
+/* ---------- palabras útiles: las pequeñas que sostienen cualquier frase ---------- */
+setOrder('util',`ja; nee; niet; ook; en; maar; of; wat; wie; waar
+hoe; wanneer; waarom; hier; daar; nu; vandaag; morgen; gisteren; altijd
+nooit; vaak; soms; veel; weinig; een beetje; heel; erg; te; meer
+minder; alles; niets; iets; iemand; niemand; iedereen; maandag; dinsdag; woensdag
+donderdag; vrijdag; zaterdag; zondag; hoeveel; hoe laat; welke; welk; hoe lang; hoe oud
+links; rechts; rechtdoor; dichtbij; ver; thuis; binnen; buiten; boven; beneden
+want; omdat; dus; als; dan; eerst; daarna; straks; later; vroeg
+laat; al; nog; nog niet; niet meer; weer; graag; misschien; natuurlijk; samen
+alleen; genoeg; bijna; ongeveer; een paar; alle; elke; elk; allemaal; hoe vaak
+januari; februari; maart; april; mei; juni; juli; augustus; september; oktober
+november; december; vanavond; vanochtend; vanmiddag; volgende week; vorige week; weg; terug; meteen
+net; gewoon; precies; ook niet; wel; toch; eigenlijk; daarom; bijvoorbeeld; meestal
+op tijd; te laat; overmorgen; waar vandaan; wat voor; ergens; nergens; overal; te veel; sommige
+allebei; ander; hetzelfde; dezelfde; zoveel; nog een; helemaal; liever; vooral; zelfs
+zo; even; anders; verder; toen; terwijl; hoewel; voordat; nadat; totdat
+zodat; sinds; tijdens; tot; eindelijk; plotseling; binnenkort; af en toe; tegenwoordig; vroeger`);

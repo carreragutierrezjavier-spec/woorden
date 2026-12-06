@@ -42,7 +42,7 @@ function blank(){
     opt:{sfx:true,voice:true,vname:'',rate:0.8,size:'normal',wmode:'type'},
     inv:{freeze:0,time15:0,fifty:0,hint:0},skins:['delft'],skin:'delft',
     stats:{},life:{},mis:{d:0,list:[]},ach:{},tiles:{},log:{},custom:[],pins:['werk','jachtbouw'],nem:{},pend:0,
-    srs:2,sk:{},td:{d:0,k:{},r:0},flags:[],story:{u:1,done:{},lu:0},tests:{},me:null};
+    srs:2,sk:{},td:{d:0,k:{},r:0},flags:[],story:{u:1,done:{},lu:0},tests:{},gl:{},me:null};
 }
 function fill(s){
   const b=blank(), oldSrs=s.srs!==2;
@@ -64,6 +64,15 @@ function fill(s){
   if(!s.v61){
     s.v61=1;
     for(const id in s.sk){ if(id.slice(0,4)==='puz:'||id==='v4'||id==='dehet'||id==='fw') continue; const k=s.sk[id]; if(k&&k.h) k.h=k.h.replace(/1/g,'c'); }
+  }
+  /* versión 7: todo se domina igual, escribiéndolo bien tres días distintos. Lo que ya estaba dominado se respeta */
+  if(!s.v7){
+    s.v7=1;
+    for(const k in s.it){
+      const it=s.it[k], pre=k.slice(0,2);
+      if(pre==='w:'){ if((it.tw||0)>=2&&(it.iv||0)>=14) it.tw=3; }
+      else if(pre==='v:'||pre==='c:'){ if(it.tw==null) it.tw=(it.iv||0)>=14?3:(it.iv||0)>=3?2:((it.r||0)>0&&it.lr!==0?1:0); }
+    }
   }
   if(!s.vfix){ s.vfix=1; if(!s.opt.rate||Math.abs(s.opt.rate-0.9)<0.01) s.opt.rate=0.8; else if(Math.abs(s.opt.rate-0.75)<0.01) s.opt.rate=0.65; else if(Math.abs(s.opt.rate-1.05)<0.01) s.opt.rate=0.95; }
   return s;
@@ -144,6 +153,7 @@ function buildWordIndex(){
   ALLW=TKEYS.flatMap(k=>THEMES[k].w); WBY={};
   ALLW.forEach(w=>w.nl.split('|').forEach(a=>{ WBY[norm(a)]=w; }));
   buildGroups(ALLW);
+  applyOrder(ALLW);
 }
 
 /* ---------- repaso espaciado ---------- */
@@ -154,10 +164,12 @@ const ivStage=iv=>iv<=0?1:iv<3?2:iv<7?3:iv<14?4:iv<30?5:iv<60?6:iv<120?7:iv<240?
 const stage=k=>{ const it=S.it[k]; return it?(it.r||it.iv>0?ivStage(it.iv||0):0):0; };
 const seen=k=>!!S.it[k];
 const isDue=k=>{ const it=S.it[k]; return !!it&&it.d<=T(); };
-/* dominada: repasos ya muy espaciados y, si es una palabra, escrita bien al menos dos días distintos */
-const NEED_TW=2;
-const needsTyping=k=>k.slice(0,2)==='w:';
-const isMastered=k=>{ const it=S.it[k]; return !!it&&(it.iv||0)>=MATURE&&(!needsTyping(k)||(it.tw||0)>=NEED_TW); };
+/* dominada: escrita bien tres días distintos. Vale para todo: palabras, verbos, países, expresiones. Elegir entre opciones no cuenta */
+const NEED_TW=3;
+const needsTyping=k=>true;
+const isMastered=k=>{ const it=S.it[k]; return !!it&&(it.tw||0)>=NEED_TW; };
+/* expresiones y palabras útiles: se preguntan casi siempre con opciones o de oído, así que se espacian algo más sin escribirlas */
+const isLight=k=>{ const w=KW[k]; return !!w&&(w.g==='expr'||w.g==='util'); };
 const mastered=(list,keyFn)=>list.filter(x=>isMastered(keyFn?keyFn(x):x.k)).length;
 const learned=(list,keyFn)=>list.filter(x=>seen(keyFn?keyFn(x):x.k)).length;
 const newIt=t=>({iv:0,ef:2.5,d:t,w:0,r:0,ls:t,lr:null,fs:t});
@@ -180,7 +192,7 @@ function needPresent(k){
 }
 function mark(k,good,opt){
   opt=opt||{};
-  const t=T(); let it=S.it[k]; const isNew=!it, isW=needsTyping(k);
+  const t=T(); let it=S.it[k]; const isNew=!it, isW=k.slice(0,2)==='w:';
   if(!it) it=S.it[k]=newIt(t);
   if(it.ef==null){ it.ef=2.5; it.iv=it.iv||0; }
   const due=it.d<=t, lv=isW?wlevel(k):0;
@@ -190,10 +202,8 @@ function mark(k,good,opt){
   }
   if(good){
     it.r++; it.fc=0;
-    if(isW){
-      if(opt.typed){ if(it.td!==t){ it.tw=(it.tw||0)+1; it.td=t; } it.l=2; }
-      else it.l=Math.min(2,lv+1);
-    }
+    if(opt.typed){ if(it.td!==t){ it.tw=(it.tw||0)+1; it.td=t; } if(isW) it.l=2; }
+    else if(isW) it.l=Math.min(2,lv+1);
     if(opt.known) it.iv=Math.max(it.iv,3);                  /* la sabía sin haberla visto nunca */
     else if(it.iv<=0) it.iv=1;                               /* aprendiéndola: vuelve mañana */
     else if(due){                                            /* repaso a tiempo (o con retraso): el intervalo crece */
@@ -202,8 +212,10 @@ function mark(k,good,opt){
       it.ef=Math.min(2.8,it.ef+0.02);
     }
     else{ save(); return isNew; }                            /* repasada antes de tiempo: no cambia nada */
+    /* hasta dominarla, los repasos van seguidos: al día siguiente, a los dos días y a los cuatro; después ya se espacian */
+    if((it.tw||0)<NEED_TW) it.iv=Math.min(it.iv,[1,2,4][it.tw||0]||4);
     /* mientras solo se elige, no se espacia: mañana, y a los tres días ya toca escribirla */
-    if(isW&&!opt.typed) it.iv=Math.min(it.iv,it.l>=2?3:1);
+    if(isW&&!opt.typed) it.iv=Math.min(it.iv,it.l>=2?(isLight(k)?6:3):1);
     it.d=t+it.iv;
   }else{
     it.w++; it.ef=Math.max(1.3,it.ef-(opt.near?0.1:0.2)); it.iv=0;
@@ -248,9 +260,42 @@ const LEVELS=[[0,'Toerist'],[300,'Nieuwkomer'],[800,'Fietser'],[1600,'Kaasliefhe
   [8000,'Polderaar'],[12000,'Stroopwafelmeester'],[17000,'Echte Hollander'],[25000,'Kaaskop'],[36000,'Grachtenkenner'],
   [50000,'Molenaar'],[70000,'Dijkgraaf'],[95000,'Burgemeester'],[130000,'Koning van de polder']];
 function levelOf(xp){ let i=0; for(let k=0;k<LEVELS.length;k++) if(xp>=LEVELS[k][0]) i=k; return i; }
-/* objetivo del día: unas tres rondas del día (15–20 minutos) */
-const GOALS={short:300,normal:400,long:600};
-const goalXp=()=>GOALS[S.opt.size]||400;
+/* el mínimo del día son dos rondas del día; con eso se mantiene la racha */
+const ROUNDS=2;
+const roundsToday=()=>S.day.d===T()?(S.day.sess||0):0;
+/* referencia de puntos de un día cumplido, solo para colorear las gráficas */
+const goalXp=()=>400;
+function dayCheck(){
+  if(S.day.done||roundsToday()<ROUNDS) return false;
+  const t=T();
+  S.day.done=true;
+  S.streak.n=(S.streak.last===t-1)?S.streak.n+1:(S.streak.last===t?S.streak.n:1);
+  S.streak.last=t; S.life.maxStreak=Math.max(S.life.maxStreak||0,S.streak.n);
+  save(); return true;
+}
+
+/* ---------- lecciones de gramática ---------- */
+/* de cada lección se guarda: h (últimas respuestas), n, ok (día en que se aprobó), tw (días distintos con acierto escrito),
+   iv y d (repaso espaciado de las aprobadas), fc (fallos seguidos) */
+function gl(id){ S.gl=S.gl||{}; return S.gl[id]||(S.gl[id]={h:'',n:0,ok:0,tw:0,td:0,iv:0,d:0,fc:0,ls:0}); }
+const glPeek=id=>(S.gl||{})[id]||{h:'',n:0,ok:0,tw:0,td:0,iv:0,d:0,fc:0,ls:0};
+const lesPassed=id=>!!glPeek(id).ok;
+const lesDone=id=>(glPeek(id).tw||0)>=NEED_TW;
+const lesAcc=id=>{ const h=glPeek(id).h.slice(-10); return h?h.split('').filter(c=>c==='1').length/h.length:0; };
+function lesHit(id,good,typed){
+  const g=gl(id), t=T();
+  g.h=(g.h+(good?'1':'0')).slice(-12); g.n++; g.ls=t;
+  if(good){ g.fc=0; if(typed&&g.td!==t){ g.tw=(g.tw||0)+1; g.td=t; } } else g.fc=(g.fc||0)+1;
+  if(!g.ok){
+    /* se aprueba con 8 de las últimas 10, o con las seis primeras seguidas */
+    const h=g.h.slice(-10);
+    if((g.n>=10&&h.split('').filter(c=>c==='1').length>=8)||(g.n>=6&&g.h.slice(-6)==='111111')){ g.ok=t; g.iv=2; g.d=t+2; return 'passed'; }
+  }else if(!good){ g.iv=1; g.d=t+1; }
+  else if(g.d<=t){ g.iv=Math.min(60,Math.max(2,(g.iv||1)*2)); g.d=t+g.iv; }
+  return '';
+}
+const curLesson=()=>LKEYS.find(id=>!lesPassed(id))||null;
+const lessonsPassed=()=>LKEYS.filter(lesPassed).length;
 /* semanas (de lunes a domingo), para la liga */
 const weekStart=t=>{ t=t==null?T():t; return t-((dayDate(t).getUTCDay()+6)%7); };
 function weekXp(ws){ let x=0; for(let d=ws;d<ws+7;d++) x+=(S.log[d]||{}).x||0; return x; }

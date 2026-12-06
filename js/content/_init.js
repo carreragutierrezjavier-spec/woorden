@@ -19,3 +19,11 @@ function setPos(map){ Object.assign(POS,map); }
 function addProper(list){ PROPER_ADD.push(...list); }
 var TIER={};
 function setTier(map){ Object.assign(TIER,map); }
+/* orden a mano de lo más básico: palabras (niveles 1 y 2), verbos, países, expresiones y palabras útiles */
+var CORE={1:[],2:[]}, ORDER={verbs:[],landen:[],expr:[],util:[]}, LESSONS=[];
+/* «d man; h kind; groot» → de man, het kind, groot */
+function _exp(str){ return str.split(/[;\n]/).map(function(s){ s=s.trim(); if(/^d /.test(s)) return 'de '+s.slice(2); if(/^h /.test(s)) return 'het '+s.slice(2); return s; }).filter(Boolean); }
+function setCore(level,str){ CORE[level].push.apply(CORE[level],_exp(str)); }
+function setOrder(kind,str){ ORDER[kind].push.apply(ORDER[kind],_exp(str)); }
+/* lección de gramática: {id,n,rule,tab:[[es,nl]…],ex:[[nl,es]…],trap,opts,why,items:[[q,a,es,[mal…],porqué]…],bank} */
+function addLesson(def){ LESSONS.push(def); }

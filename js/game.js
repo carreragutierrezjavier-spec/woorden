@@ -20,14 +20,9 @@ function fly(t,crit){ const f=H('span.fly'+(crit?'.crit':''),{text:t}); document
 /* ---------- cabecera ---------- */
 function hud(){
   ensureDay();
-  const i=levelOf(S.xp), lo=LEVELS[i][0], hi=LEVELS[i+1]?LEVELS[i+1][0]:lo;
-  $('lvlName').textContent=LEVELS[i][1];
-  $('lvlNum').textContent='Nivel '+(i+1);
-  $('xpFill').style.width=(LEVELS[i+1]?clamp((S.xp-lo)/(hi-lo)*100,0,100):100)+'%';
   const n=streakNow(); $('streakN').textContent=n; $('streak').classList.toggle('off',!n);
   $('streak').classList.toggle('today',S.streak.last===T());
   const me=$('meBtn'); if(me) me.textContent=S.me?initials(S.me.name):'?';
-  if(typeof homeRing==='function') homeRing();
 }
 const initials=n=>{ const p=String(n||'').trim().split(/\s+/); return ((p[0]||'?')[0]+(p[1]?p[1][0]:(p[0]||'')[1]||'')).toUpperCase(); };
 function addCoins(){}
@@ -37,14 +32,6 @@ function award(n){
   S.xp+=n; S.day.xp+=n; logDay().x+=n; if(R) R.xp+=n;
   const lv1=levelOf(S.xp);
   if(lv1>lv0){ sfx('level'); toast('Nivel '+(lv1+1)+': '+LEVELS[lv1][1],'gold'); if(R) R.levelUp=lv1; }
-  if(!S.day.done&&S.day.xp>=goalXp()){
-    const t=T();
-    S.day.done=true;
-    S.streak.n=(S.streak.last===t-1)?S.streak.n+1:(S.streak.last===t?S.streak.n:1);
-    S.streak.last=t; S.life.maxStreak=Math.max(S.life.maxStreak||0,S.streak.n);
-    toast('Mínimo de hoy cumplido · racha de '+S.streak.n+(S.streak.n===1?' día':' días'),'gold');
-    if(R) R.goal=true;
-  }
   save(); hud(); fly('+'+n);
   return n;
 }
@@ -95,6 +82,7 @@ function catInfo(cat){
     const k=cat.slice(4); if(!PUZ[k]) return null;
     return {label:'Frases · '+PUZ[k][0],tip:PTIPS[k]||'',go:()=>play('puzzle',k)};
   }
+  if(cat.slice(0,4)==='les:'){ const L=LES[cat.slice(4)]; return L?{label:'Gramática · '+L.n,tip:L.rule,go:()=>play('lesson',L.id)}:null; }
   if(cat==='listen') return {label:'Entender frases de oído',tip:'Escucha la frase entera antes de mirar las opciones, y repítela en voz alta. Si se te escapa, pulsa «Más despacio».',go:()=>play('daily')};
   return null;
 }
@@ -122,27 +110,23 @@ const ACH=[
  {id:'cmb50',n:'Ni una',d:'Combo de 50',c:300,t:50,v:lf('maxCombo')},
  {id:'blz20',n:'Rayo',d:'20 aciertos en un Blitz',c:50,t:20,v:()=>S.best.blitz||0},
  {id:'blz35',n:'Relámpago',d:'35 aciertos en un Blitz',c:150,t:35,v:()=>S.best.blitz||0},
- {id:'dh30',n:'Ni de ni het',d:'30 aciertos en una ronda de ¿De o het?',c:80,t:30,v:()=>S.best.dehet||0},
  {id:'vb25',n:'Conjugador',d:'25 verbos con las cuatro formas bien',c:70,t:25,v:lf('verbs')},
  {id:'vbAll',n:'Rey de los verbos',d:'Dominar los '+VERBS.length+' verbos',c:600,t:VERBS.length,v:()=>mastered(VERBS,v=>'v:'+v[0])},
  {id:'land',n:'Ciudadano del mundo',d:'Dominar los '+LANDEN.length+' países',c:250,t:LANDEN.length,v:()=>mastered(LANDEN,l=>'c:'+l[1])},
- {id:'puz30',n:'Arquitecto',d:'30 frases montadas a la primera',c:90,t:30,v:lf('puzFirst')},
- {id:'puz150',n:'Maestro de obras',d:'150 frases montadas a la primera',c:250,t:150,v:lf('puzFirst')},
- {id:'time20',n:'Reloj holandés',d:'20 horas acertadas de oído',c:60,t:20,v:lf('times')},
  {id:'s100',n:'Cien palabras',d:'100 palabras vistas',c:60,t:100,v:nWordsSeen},
  {id:'s500',n:'Quinientas',d:'500 palabras vistas',c:200,t:500,v:nWordsSeen},
  {id:'s1000',n:'Mil palabras',d:'1.000 palabras vistas',c:400,t:1000,v:nWordsSeen},
  {id:'m100',n:'Cien dominadas',d:'100 palabras dominadas',c:120,t:100,v:nWordsDone},
  {id:'m500',n:'Medio diccionario',d:'500 palabras dominadas',c:400,t:500,v:nWordsDone},
  {id:'m1000',n:'Diccionario andante',d:'1.000 palabras dominadas',c:900,t:1000,v:nWordsDone},
- {id:'g5',n:'Gramático',d:'5 destrezas de gramática dominadas',c:150,t:5,v:()=>skillsDone()},
- {id:'g15',n:'Taalunie',d:'15 destrezas de gramática dominadas',c:500,t:15,v:()=>skillsDone()},
- {id:'gop',n:'Op en top',d:'Dominar la preposición op',c:120,t:1,v:()=>skillState('prep:op').done?1:0},
+ {id:'g5',n:'Gramático',d:'5 lecciones de gramática aprobadas',c:150,t:5,v:()=>lessonsPassed()},
+ {id:'g15',n:'Taalunie',d:'15 lecciones de gramática aprobadas',c:500,t:15,v:()=>lessonsPassed()},
+ {id:'gop',n:'Op en top',d:'Todas las lecciones de gramática aprobadas',c:120,t:LKEYS.length,v:()=>lessonsPassed()},
  {id:'lvl5',n:'Buurman',d:'Llegar al nivel 5',c:100,t:5,v:()=>levelOf(S.xp)+1},
  {id:'lvl10',n:'Kaaskop',d:'Llegar al nivel 10',c:400,t:10,v:()=>levelOf(S.xp)+1},
  {id:'lvl15',n:'Koning van de polder',d:'Llegar al nivel máximo',c:1500,t:15,v:()=>levelOf(S.xp)+1},
- {id:'ses10',n:'Ya es costumbre',d:'10 sesiones diarias completadas',c:60,t:10,v:lf('sessions')},
- {id:'ses100',n:'Cien sesiones',d:'100 sesiones diarias completadas',c:500,t:100,v:lf('sessions')},
+ {id:'ses10',n:'Ya es costumbre',d:'10 rondas del día completadas',c:60,t:10,v:lf('sessions')},
+ {id:'ses100',n:'Cien rondas',d:'100 rondas del día completadas',c:500,t:100,v:lf('sessions')},
 ];
 const skillsDone=()=>SKEYS.filter(id=>id!=='prep'&&skillState(id).done).length;
 let achT=0;
@@ -169,7 +153,7 @@ const CORNER='<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 2c14 0 22 
 
 /* ---------- colores que ya tuvieras de antes ---------- */
 const SKINS=[['delft','Delft'],['polder','Pólder'],['oranje','Koningsdag'],['tulp','Tulipán'],['gracht','Gracht'],['goud','Gouden Eeuw']];
-function applySkin(){ if(S.skin&&S.skin!=='delft') document.documentElement.dataset.skin=S.skin; else delete document.documentElement.dataset.skin; }
+function applySkin(){ delete document.documentElement.dataset.skin; }
 
 /* ---------- escudo de racha (si te quedaba alguno) ---------- */
 function applyFreeze(){
