@@ -12,17 +12,19 @@ const practiceN=()=>S.opt.size==='short'?10:S.opt.size==='long'?16:12;
 /* ---------- pasos ---------- */
 /* modo de las palabras: 'type' = presentar y luego escribir (por defecto) · 'mix' = elegir al principio, escribir después · 'mc' = solo elegir */
 const wmode=()=>S.opt.wmode||'type';
-/* las palabras se escriben siempre (a veces, al dictado). Las nuevas se presentan antes: ver insertNew */
+/* cómo se pregunta una palabra, según su peldaño: recién presentada, se elige entre cuatro; después se reconoce
+   (de oído, o leyéndola); y cuando ya te sale, se escribe (a veces, al dictado) */
 function wordStep(w,force){
-  const it=S.it[w.k], r=it?(it.r||0):0, st=stage(w.k); let t;
+  const it=S.it[w.k], l=wlevel(w.k), st=stage(w.k); let t;
   if(force) t=force;
+  else if(!it||l<=0) t='mc-es';
+  else if(l===1) t=voice&&Math.random()<0.6?'mc-ear':'mc-nl';
   else if(isPhrase(w.nl)) t='tiles';
-  else if(it&&it.lr===0&&((it.fd===T()&&(it.ft||0)>=2)||(it.w||0)>=4)) t='mc-es';   /* solo si la estás fallando mucho se elige entre cuatro */
   else if(st>=3&&voice&&Math.random()<0.2) t='ear';
   else t='type';
   return {t,w,key:w.k,cat:'w:'+w.th,nw:!it,fresh:!it};
 }
-const introStep=w=>({t:'intro',w,key:w.k,cat:'w:'+w.th,opt:0});
+const introStep=(w,again)=>({t:'intro',w,key:w.k,cat:'w:'+w.th,opt:0,again:!!again});
 /* la prueba que sigue a la presentación de una palabra nueva */
 const testStep=w=>({t:wmode()==='type'?(isPhrase(w.nl)?'tiles':'type'):'mc-es',w,key:w.k,cat:'w:'+w.th,fresh:true,opt:0});
 /* lo que se puede quitar de una ronda si hace falta sitio para repetir fallos: 1 = relleno, 2 = lo demás; los repasos que tocan, nunca */
@@ -79,24 +81,27 @@ function pickSrs(list,keyFn,n){
   if(out.length<n) out.push(...shuffle(list.filter(x=>!out.includes(x))).slice(0,n-out.length));
   return out;
 }
-/* palabras nuevas: al azar entre todos los temas, con preferencia por lo básico y por tus temas favoritos, y como mucho dos del mismo tema */
+/* palabras nuevas: primero las imprescindibles. Se agotan las de un nivel de importancia antes de pasar al siguiente;
+   dentro del nivel, al azar, y como mucho dos del mismo tema por ronda */
 function newWordsFrom(pool,n){
   const un=pool.filter(w=>!seen(w.k)&&avail(w.k)); if(!un.length||n<=0) return [];
-  const pins=S.pins||[], minLv=Math.min(...un.map(w=>w.lv)), nth=new Set(un.map(w=>w.th)).size, multi=nth>1, cap=Math.max(2,Math.ceil(n/nth));
-  const weight=w=>(w.lv===minLv?4:w.lv===minLv+1?1.6:0.7)*(pins.includes(w.th)?2.2:1)*(w.g==='expr'?0.6:1);
-  const cand=un.slice(), out=[], per={};
-  while(out.length<n&&cand.length){
-    let x=Math.random()*cand.reduce((a,w)=>a+weight(w),0), idx=cand.length-1;
-    for(let i=0;i<cand.length;i++){ x-=weight(cand[i]); if(x<=0){ idx=i; break; } }
-    const w=cand.splice(idx,1)[0];
-    if(multi&&(per[w.th]||0)>=cap) continue;
-    per[w.th]=(per[w.th]||0)+1; out.push(w);
+  const out=[], per={}, multi=new Set(un.map(w=>w.th)).size>2;
+  const levels=[...new Set(un.map(w=>w.lv))].sort((a,b)=>a-b);
+  for(const lv of levels){
+    for(const w of shuffle(un.filter(x=>x.lv===lv))){
+      if(out.length>=n) break;
+      if(multi&&(per[w.th]||0)>=2) continue;
+      per[w.th]=(per[w.th]||0)+1; out.push(w);
+    }
+    if(out.length>=n) break;
   }
   return out;
 }
-/* las palabras nuevas, repartidas por la ronda: primero se presentan y unos pasos después se escriben */
+/* cuántas palabras nuevas has empezado hoy: a partir de 12 se frena y a partir de 20 ya no entran más */
+const newToday=()=>logDay().n||0;
+/* las palabras nuevas, repartidas por la ronda: primero se presentan y unos pasos después se preguntan (eligiendo) */
 function insertNew(steps,news,start){
-  const head=steps.slice(0,start||0), rest=steps.slice(start||0), pr=news.filter(w=>!S.it[w.k]).map(introStep), out=[];
+  const head=steps.slice(0,start||0), rest=steps.slice(start||0), pr=news.filter(w=>!S.it[w.k]).map(w=>introStep(w)), out=[];
   while(rest.length||pr.length){
     const takeNew=pr.length&&(!rest.length||Math.random()<pr.length/(pr.length+rest.length));
     out.push(takeNew?pr.shift():rest.shift());
@@ -104,9 +109,33 @@ function insertNew(steps,news,start){
   const res=head.concat(out);
   news.forEach(w=>{
     const i=res.findIndex(s=>s.t==='intro'&&s.w===w); if(i<0) return;
-    res.splice(Math.min(res.length,i+3+rnd(0,2)),0,{t:isPhrase(w.nl)?'tiles':'type',w,key:w.k,cat:'w:'+w.th,fresh:true,opt:0});
+    res.splice(Math.min(res.length,i+3+rnd(0,2)),0,{t:'mc-es',w,key:w.k,cat:'w:'+w.th,fresh:true,opt:0});
   });
   return res;
+}
+/* palabras que se te han ido (dos fallos seguidos, o semanas sin verlas): se vuelven a presentar justo antes de preguntarlas.
+   Como mucho cuatro por ronda */
+function withRefresh(steps){
+  let n=0; const done=new Set();
+  for(let i=0;i<steps.length&&n<4;i++){
+    const s=steps[i];
+    if(!s.w||s.t==='intro'||s.t==='match'||done.has(s.w)||steps.some(x=>x.t==='intro'&&x.w===s.w)) continue;
+    if(!needPresent(s.w.k)) continue;
+    done.add(s.w); n++;
+    s.t=isPhrase(s.w.nl)?'mc-es':(voice&&Math.random()<0.4?'mc-ear':'mc-es');
+    steps.splice(Math.max(0,i-rnd(1,2)),0,introStep(s.w,true)); i++;
+  }
+  return steps;
+}
+/* una regla que estás fallando mucho: antes de la primera pregunta de esa regla, un repaso de la teoría (una vez al día) */
+function withTheory(steps){
+  S.rt=S.rt||{}; const t=T(), seen_=new Set();
+  for(let i=0;i<steps.length;i++){
+    const id=steps[i].skid; if(!id||seen_.has(id)||steps[i].t==='rule') continue; seen_.add(id);
+    const sk=SK[id]; if(!sk||!sk.tip||S.rt[id]===t) continue;
+    if(skillWeak(id)){ steps.splice(i,0,{t:'rule',id,key:null,opt:0,again:true}); i++; }
+  }
+  return steps;
 }
 /* al final de una ronda de palabras: une las parejas con cinco de las que han salido */
 function addMatch(steps){
@@ -178,7 +207,7 @@ function verbPick(n){
   const out=dueOf(VERBS,key).slice(0,n);
   if(out.length<n){
     const lim=BASE_VERBS+VERBS.filter(v=>seen(key(v))).length+20;
-    out.push(...shuffle(VERBS.slice(0,lim).filter(v=>!seen(key(v))&&avail(key(v))&&!out.includes(v))).slice(0,n-out.length));
+    out.push(...shuffle(VERBS.slice(0,lim).filter(v=>!seen(key(v))&&avail(key(v))&&!out.includes(v))).sort((a,b)=>(TIER[a[0]]||4)-(TIER[b[0]]||4)).slice(0,n-out.length));
   }
   if(out.length<n) out.push(...VERBS.filter(v=>seen(key(v))&&avail(key(v))&&!out.includes(v)).sort((a,b)=>(S.it[key(a)].ls||0)-(S.it[key(b)].ls||0)).slice(0,n-out.length));
   return out;
@@ -230,7 +259,7 @@ function blockSteps(bk,n){
       cnt[ids[j]]=(cnt[ids[j]]||0)+1;
     }
     Object.entries(cnt).forEach(([id,c])=>steps.push(...pickBank(SK[id].items,g=>g.k,c).map(gapStep)));
-    return shuffle(steps);
+    return withTheory(shuffle(steps));
   }
   const ids=chooseSkills(blockSkills(bk),4), cnt=share(ids,n,id=>wantOf(id)*(id==='v4'?1.3:1));
   ids.forEach(id=>{
@@ -249,7 +278,7 @@ function blockSteps(bk,n){
   const firstOf={};
   steps.forEach((s,i)=>{ const id=s.skid; if(id&&id!=='v4'&&firstOf[id]==null&&!skillState(id).n&&!(S.ri||{})[id]&&SK[id]&&SK[id].tip) firstOf[id]=i; });
   Object.entries(firstOf).sort((a,b)=>b[1]-a[1]).forEach(([id,i])=>steps.splice(i,0,{t:'rule',id,key:null,opt:0}));
-  return steps;
+  return withTheory(steps);
 }
 function pickSkills(k){
   const started=SKEYS.filter(id=>id!=='prep'&&hasStuff(id)&&skillState(id).n>0);
@@ -325,7 +354,7 @@ function exampleFor(w){
 function otherSteps(n){
   const hasVoice=!!voice;
   /* conversación y oído solo salen aquí, en la ronda del día: les doy más peso */
-  const kinds=[['verb',1.6],['puz',1.4],['write',1.8],['chat',2.0],['hear',hasVoice?2.2:0],['hearTiles',hasVoice?1.8:0],['country',0.5],['num',hasVoice?0.8:0],['pair',hasVoice?0.7:0]];
+  const kinds=[['verb',1.6],['puz',1.6],['chat',2.0],['hear',hasVoice?2.2:0],['hearTiles',hasVoice?1.8:0],['country',0.5],['num',hasVoice?0.8:0],['pair',hasVoice?0.7:0]];
   const make={
     verb:()=>verbStep(pickSrs(VERBS,v=>'v:'+v[0],1)[0]),
     puz:()=>puzStep(pickBank(ALLPUZ,p=>'p:'+p.n,1)[0]),
@@ -361,11 +390,11 @@ function planRound(){
   const N=roundN(), sc=N/20;
   const due=dueOf(ALLW,w=>w.k), unseen=ALLW.filter(w=>!seen(w.k)).length;
   /* cuantos más repasos pendientes, menos palabras nuevas (pero siempre alguna); con más de 30 nuevas en el día, solo una por ronda */
-  let nNew=due.length>45?1:due.length>25?2:due.length>10?3:4;
+  let nNew=due.length>25?1:due.length>10?2:3;
   nNew=Math.min(unseen,Math.max(1,Math.round(nNew*sc)));
-  if((logDay().n||0)>=30) nNew=Math.min(nNew,1);
+  if(newToday()>=12) nNew=Math.min(nNew,1);
+  if(newToday()>=20) nNew=0;
   let nRev=Math.min(due.length,Math.round((due.length>45?12:due.length>25?10:due.length>10?8:6)*sc));
-  if(nRev<2&&unseen>nNew) nNew=Math.min(unseen,nNew+1);
   const nGram=Math.max(2,Math.round(4*sc));
   const nOther=Math.max(voice?3:1,N-(nNew*2+nRev+nGram));
   const skills=pickSkills(nGram>=4?2:(Math.random()<0.5?2:1));
@@ -381,7 +410,7 @@ function roundSteps(){
   /* se empieza por algo sencillo */
   const easy=steps.findIndex(s=>['type','gap','mc-es','mc-nl'].includes(s.t));
   if(easy>0) steps.unshift(steps.splice(easy,1)[0]);
-  return insertNew(steps,p.news,1);
+  return withTheory(withRefresh(insertNew(steps,p.news,1)));
 }
 /* ronda de un grupo o subgrupo de vocabulario: sobre todo palabras nuevas, más lo que toque repasar de ahí */
 const vocabN=()=>S.opt.size==='short'?8:S.opt.size==='long'?14:10;
@@ -390,7 +419,8 @@ function poolSteps(pool){
   const due=dueOf(pool,w=>w.k), un=pool.filter(w=>!seen(w.k)&&avail(w.k)).length;
   /* siempre entran palabras nuevas; menos si se te acumulan los repasos */
   const cost=2;
-  let nNew=Math.min(un,due.length>30?1:due.length>12?2:due.length>4?3:4);
+  let nNew=Math.min(un,due.length>30?1:due.length>12?2:3);
+  if(newToday()>=24) nNew=Math.min(nNew,1);
   const steps=shuffle(due.slice(0,Math.max(0,N-nNew*cost)).map(dueStep));
   const fill=N-nNew*cost-steps.length;
   if(fill>0){
@@ -400,19 +430,18 @@ function poolSteps(pool){
     steps.push(...shuffle([...climb,...old]).map(w=>fillStep(wordStep(w))));
   }
   /* si no hay bastante que repasar, la ronda se completa con más nuevas */
-  if(steps.length+nNew*cost<N) nNew=Math.min(un,5,Math.floor((N-steps.length)/cost));
+  if(steps.length+nNew*cost<N&&newToday()<24) nNew=Math.min(un,4,Math.floor((N-steps.length)/cost));
   if(!steps.length&&!nNew) return shuffle(pool).sort((a,b)=>((S.it[a.k]||{}).ls||0)-((S.it[b.k]||{}).ls||0)).slice(0,N).map(w=>wordStep(w));
-  return addMatch(insertNew(steps,newWordsFrom(pool,nNew),0));
+  return addMatch(withRefresh(insertNew(steps,newWordsFrom(pool,nNew),0)));
 }
 /* «Al azar»: de todo. Algunas que no has visto nunca van como prueba: si la aciertas escribiéndola, se da por sabida */
 function randomSteps(){
   const N=vocabN();
-  const probe=newWordsFrom(ALLW.filter(w=>w.g!=='expr'),Math.round(N*0.4));
+  const probe=newWordsFrom(ALLW.filter(w=>w.g!=='expr'),newToday()>=24?1:3);
   const due=shuffle(dueOf(ALLW,w=>w.k).slice(0,30)).slice(0,Math.round(N*0.35));
   const rest=shuffle(ALLW.filter(w=>seen(w.k)&&!isDue(w.k)&&avail(w.k))).slice(0,N-probe.length-due.length);
   /* si no hay bastantes repasos, se completa con más palabras de prueba */
-  if(probe.length+due.length+rest.length<N) probe.push(...newWordsFrom(ALLW.filter(w=>w.g!=='expr'&&!probe.includes(w)),N-probe.length-due.length-rest.length));
-  return addMatch(insertNew(shuffle([...due.map(dueStep),...rest.map(w=>fillStep(wordStep(w)))]),probe,0));
+  return addMatch(withRefresh(insertNew(shuffle([...due.map(dueStep),...rest.map(w=>fillStep(wordStep(w)))]),probe,0)));
 }
 /* la prueba de la semana: 20 preguntas de lo que ya has visto, todo escrito; sin repetir fallos */
 function testSteps(){
@@ -454,7 +483,7 @@ function play(kind,arg){
     if(arg&&arg!=='all'){ const src=arg==='irr'?VERBS.filter(v=>!isSep(v)&&isIrregular(v)):arg==='reg'?VERBS.filter(v=>!isSep(v)&&!isIrregular(v)):arg==='sep'?VERBS.filter(isSep):VERBS.slice(0,BASE_VERBS); picks=pickSrs(src,v=>'v:'+v[0],8); }
     else {
       const K=v=>'v:'+v[0], due=dueOf(VERBS,K).slice(0,6);
-      const fresh=shuffle(VERBS.slice(0,BASE_VERBS+VERBS.filter(v=>seen(K(v))).length+20).filter(v=>!seen(K(v))&&avail(K(v)))).slice(0,due.length>4?2:3);
+      const fresh=shuffle(VERBS.filter(v=>!seen(K(v))&&avail(K(v)))).sort((a,b)=>(TIER[a[0]]||4)-(TIER[b[0]]||4)).slice(0,due.length>4?2:3);
       const again=shuffle(VERBS.filter(v=>!due.includes(v)&&(climbToday(K(v))||(seen(K(v))&&!isDue(K(v))&&avail(K(v))&&!isMastered(K(v)))))).sort((a,b)=>(S.it[K(a)].ls||0)-(S.it[K(b)].ls||0));
       picks=[...due,...fresh]; picks.push(...again.slice(0,8-picks.length));
       if(picks.length<5) picks.push(...verbPick(8).filter(v=>!picks.includes(v)).slice(0,5-picks.length));

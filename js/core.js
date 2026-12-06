@@ -154,8 +154,8 @@ const ivStage=iv=>iv<=0?1:iv<3?2:iv<7?3:iv<14?4:iv<30?5:iv<60?6:iv<120?7:iv<240?
 const stage=k=>{ const it=S.it[k]; return it?(it.r||it.iv>0?ivStage(it.iv||0):0):0; };
 const seen=k=>!!S.it[k];
 const isDue=k=>{ const it=S.it[k]; return !!it&&it.d<=T(); };
-/* dominada: repasos ya muy espaciados y, si es una palabra, escrita bien al menos tres días distintos */
-const NEED_TW=3;
+/* dominada: repasos ya muy espaciados y, si es una palabra, escrita bien al menos dos días distintos */
+const NEED_TW=2;
 const needsTyping=k=>k.slice(0,2)==='w:';
 const isMastered=k=>{ const it=S.it[k]; return !!it&&(it.iv||0)>=MATURE&&(!needsTyping(k)||(it.tw||0)>=NEED_TW); };
 const mastered=(list,keyFn)=>list.filter(x=>isMastered(keyFn?keyFn(x):x.k)).length;
@@ -163,20 +163,38 @@ const learned=(list,keyFn)=>list.filter(x=>seen(keyFn?keyFn(x):x.k)).length;
 const newIt=t=>({iv:0,ef:2.5,d:t,w:0,r:0,ls:t,lr:null,fs:t});
 /* la presentación de una palabra nueva: queda «vista», aprendiéndola */
 function markSeen(k){ if(!S.it[k]){ S.it[k]=newIt(T()); save(); return true; } return false; }
+/* escalera de cada palabra: 0 = recién presentada (se elige entre cuatro) · 1 = se reconoce (de oído o leyéndola) · 2 = ya se escribe.
+   Cada acierto sube un peldaño; cada fallo baja uno. Para las que venían de antes se deduce de cómo iban. */
+function wlevel(k){
+  const it=S.it[k]; if(!it) return 0;
+  if(it.l!=null) return it.l;
+  if((it.tw||0)>0) return 2;
+  if((it.r||0)>=3&&it.lr!==0&&T()-(it.ls||0)<7) return 2;
+  return (it.r||0)>=1?1:0;
+}
+/* hay que volver a presentarla: dos fallos seguidos, o lleva semanas sin salir y nunca la has escrito */
+function needPresent(k){
+  const it=S.it[k]; if(!it||k.slice(0,2)!=='w:') return false;
+  if(it.pd===T()) return false;
+  return (it.fc||0)>=2||((it.tw||0)===0&&wlevel(k)<2&&(it.r||0)>0&&T()-(it.ls||0)>=14);
+}
 function mark(k,good,opt){
   opt=opt||{};
-  const t=T(); let it=S.it[k]; const isNew=!it;
+  const t=T(); let it=S.it[k]; const isNew=!it, isW=needsTyping(k);
   if(!it) it=S.it[k]=newIt(t);
   if(it.ef==null){ it.ef=2.5; it.iv=it.iv||0; }
-  const due=it.d<=t;
+  const due=it.d<=t, lv=isW?wlevel(k):0;
   it.ls=t; it.lr=good?1:0;
   if(!good&&isNew&&opt.first){                               /* no la conocía: empieza a aprenderla, sin contarla como fallo */
-    it.iv=0; it.d=t; it.ft=0; it.fd=t; save(); return true;
+    it.iv=0; it.d=t; it.ft=0; it.fd=t; it.l=0; save(); return true;
   }
   if(good){
-    it.r++;
-    if(opt.typed&&it.td!==t&&(it.fs||0)<t){ it.tw=(it.tw||0)+1; it.td=t; }  /* escrita bien: cuenta una vez por día, y no el día que la conoces */
-    if(opt.known) it.iv=Math.max(it.iv,10);                 /* la sabía sin haberla visto nunca */
+    it.r++; it.fc=0;
+    if(isW){
+      if(opt.typed){ if(it.td!==t){ it.tw=(it.tw||0)+1; it.td=t; } it.l=2; }
+      else it.l=Math.min(2,lv+1);
+    }
+    if(opt.known) it.iv=Math.max(it.iv,3);                  /* la sabía sin haberla visto nunca */
     else if(it.iv<=0) it.iv=1;                               /* aprendiéndola: vuelve mañana */
     else if(due){                                            /* repaso a tiempo (o con retraso): el intervalo crece */
       const late=Math.max(0,t-it.d);
@@ -184,11 +202,13 @@ function mark(k,good,opt){
       it.ef=Math.min(2.8,it.ef+0.02);
     }
     else{ save(); return isNew; }                            /* repasada antes de tiempo: no cambia nada */
-    /* una palabra no se espacia mucho hasta haberla escrito bien tres días: mañana, a los 3 días, a la semana */
-    if(needsTyping(k)&&(it.tw||0)<NEED_TW) it.iv=Math.min(it.iv,[1,3,7][it.tw||0]);
+    /* mientras solo se elige, no se espacia: mañana, y a los tres días ya toca escribirla */
+    if(isW&&!opt.typed) it.iv=Math.min(it.iv,it.l>=2?3:1);
     it.d=t+it.iv;
   }else{
     it.w++; it.ef=Math.max(1.3,it.ef-(opt.near?0.1:0.2)); it.iv=0;
+    if(isW&&!opt.near) it.l=Math.max(0,lv-1);
+    it.fc=(it.fc||0)+1;
     S.nem[k]=(S.nem[k]||0)+1;
     it.ft=it.fd===t?(it.ft||0)+1:1; it.fd=t;
     it.d=it.ft>=3?t+1:t;                                     /* tras tres fallos el mismo día, se deja para mañana */
@@ -197,7 +217,7 @@ function mark(k,good,opt){
 }
 function markNear(k){ return mark(k,false,{near:true}); }
 /* «ya me la sé»: no se da por dominada; mañana se comprueba escribiéndola */
-function markKnown(k){ const t=T(), it=S.it[k]||newIt(t); Object.assign(it,{iv:Math.max(it.iv||0,1),ef:2.6,d:t+1,ls:t,lr:1}); it.r=Math.max(1,it.r||0); S.it[k]=it; save(); }
+function markKnown(k){ const t=T(), it=S.it[k]||newIt(t); Object.assign(it,{iv:Math.max(it.iv||0,1),ef:2.6,d:t+1,ls:t,lr:1,l:2}); it.r=Math.max(1,it.r||0); S.it[k]=it; save(); }
 function dueIn(k){ const it=S.it[k]; return it?it.d-T():null; }
 function statusOf(k){ const it=S.it[k]; if(!it) return 'new'; return isMastered(k)?'done':'learning'; }
 
@@ -209,17 +229,17 @@ function markShown(k){ if(!k) return; const x=td(); x.k[k]=(x.k[k]||0)+1; }
 const retryToday=k=>{ const it=S.it[k]; return !!it&&it.lr===0&&it.ls===T()&&it.d<=T()&&shownToday(k)<3; };
 
 /* ---------- destrezas de gramática: últimas respuestas de cada una ---------- */
-/* historial: 1 = bien escribiendo, c = bien eligiendo entre opciones, 0 = mal.
-   Para dominar una regla hacen falta 18 respuestas escritas bien entre las últimas 20: eligiendo se puede acertar de chiripa */
-function skillHit(id,good,choice){
+function skillHit(id,good){
   if(!id) return;
   const s=S.sk[id]||(S.sk[id]={h:'',n:0,ls:0});
-  s.h=(s.h+(good?(choice?'c':'1'):'0')).slice(-30); s.n++; s.ls=T();
+  s.h=(s.h+(good?'1':'0')).slice(-30); s.n++; s.ls=T();
 }
+/* una regla va mal: de las últimas seis respuestas, la mitad o más falladas */
+const skillWeak=id=>{ const s=S.sk[id]; if(!s||s.n<4) return false; const h=s.h.slice(-6); return h.split('').filter(c=>c==='0').length>=3; };
 function skillState(id){
   const s=S.sk[id]; if(!s||!s.n) return {n:0,acc:0,done:false,ls:0,label:'Sin empezar'};
   const h=s.h.slice(-20), acc=h.split('').filter(c=>c!=='0').length/h.length;
-  const done=s.n>=20&&h.length>=20&&h.split('').filter(c=>c==='1').length>=18;
+  const done=s.n>=20&&acc>=0.9;
   return {n:s.n,acc,done,ls:s.ls,label:done?'Dominada':(s.n<5?s.n+(s.n===1?' respuesta':' respuestas'):Math.round(acc*100)+' % de acierto')};
 }
 
@@ -229,8 +249,8 @@ const LEVELS=[[0,'Toerist'],[300,'Nieuwkomer'],[800,'Fietser'],[1600,'Kaasliefhe
   [50000,'Molenaar'],[70000,'Dijkgraaf'],[95000,'Burgemeester'],[130000,'Koning van de polder']];
 function levelOf(xp){ let i=0; for(let k=0;k<LEVELS.length;k++) if(xp>=LEVELS[k][0]) i=k; return i; }
 /* objetivo del día: unas tres rondas del día (15–20 minutos) */
-const GOALS={short:350,normal:500,long:750};
-const goalXp=()=>GOALS[S.opt.size]||500;
+const GOALS={short:300,normal:400,long:600};
+const goalXp=()=>GOALS[S.opt.size]||400;
 /* semanas (de lunes a domingo), para la liga */
 const weekStart=t=>{ t=t==null?T():t; return t-((dayDate(t).getUTCDay()+6)%7); };
 function weekXp(ws){ let x=0; for(let d=ws;d<ws+7;d++) x+=(S.log[d]||{}).x||0; return x; }

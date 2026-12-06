@@ -17,3 +17,5 @@ function addVocab(theme,name,lv,str){ VOCAB_ADD.push([theme,name,lv,str]); }
 function addVerbs(rows){ VERBS_ADD.push(...rows); }
 function setPos(map){ Object.assign(POS,map); }
 function addProper(list){ PROPER_ADD.push(...list); }
+var TIER={};
+function setTier(map){ Object.assign(TIER,map); }

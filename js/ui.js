@@ -1,7 +1,7 @@
 'use strict';
 /* Woorden · pantallas: Hoy, Practicar, Apuntes y Liga; y el perfil (estadísticas, logros y ajustes) */
 
-const VERSION='6.1';
+const VERSION='6.2';
 let curTab='home', sheetStack=[];
 const TABS=['home','practice','notes','league'];
 const RENDERERS=()=>({home:renderHome,practice:renderPractice,notes:renderNotes,league:renderLeague});
@@ -165,7 +165,7 @@ function sheetVocab(b){
   if(fails.length) grid.appendChild(tile('Mis fallos',pl(fails.length,'palabra','palabras')+' que se te resisten',null,()=>play('fails'),6));
   grid.appendChild(tile('Blitz 60','Un minuto contra el reloj · récord '+(S.best.blitz||0),null,()=>play('blitz'),2));
   b.appendChild(grid);
-  b.appendChild(H('p.sheetnote',{text:'Arriba, lo que menos has practicado. Cada palabra nueva te la presento primero; desde ahí, siempre se escribe. Cuenta como dominada cuando la has escrito bien tres días distintos.'}));
+  b.appendChild(H('p.sheetnote',{text:'Arriba, lo que menos has practicado. Salen primero las palabras más usadas. Cada una te la presento, luego la eliges, después la reconoces de oído y, cuando ya te sale, la escribes. Cuenta como dominada cuando la has escrito bien dos días distintos.'}));
 }
 function sheetNouns(b){
   const all=[...new Set(SUBS.sust.flatMap(s=>s.w))];
@@ -194,7 +194,7 @@ function sheetGrammar(b){
   b.appendChild(H('button.linkbtn.more',{type:'button',text:'Ver la teoría en Apuntes',onclick:()=>{ closeSheet(); showTab('notes'); }}));
 }
 function sheetRules(b){
-  b.appendChild(H('p.sheetnote',{text:'Una regla está dominada cuando, de tus últimas 20 respuestas, 18 están bien y escritas. Elegir entre opciones no cuenta para dominarla.'}));
+  b.appendChild(H('p.sheetnote',{text:'Una regla está dominada cuando aciertas 9 de cada 10 de tus últimas 20 respuestas. A partir de ahí, a veces el hueco se escribe.'}));
   BLOCKS.forEach(bk=>{
     b.appendChild(H('h3.sheeth.c'+bk.c,{text:bk.n}));
     if(bk.k==='frases'){ Object.keys(PUZ).forEach(k=>{ const st=skillState('puz:'+k); b.appendChild(rowItem(PUZ[k][0],st.n?st.label:'Sin empezar',st.n>=5?st.acc:0,null,()=>play('puzzle',k),st.done?H('span.badge',{text:'Dominada'}):null,st.done?'mastered':'')); }); return; }
@@ -280,7 +280,7 @@ function sheetStats(b){
   b.appendChild(H('div.stats',null,
     st(streakNow(),'días de racha'),st(S.life.maxStreak||0,'mejor racha'),
     st(learned(ALLW),'palabras vistas'),st(mastered(ALLW),'palabras dominadas'),
-    st(rulesDone()+' de '+rulesAll(),'reglas dominadas'),st(ALLW.filter(w=>{ const it=S.it[w.k]; return it&&!isMastered(w.k)&&(it.tw||0)>=1; }).length,'palabras en camino (ya escritas bien 1 o 2 días)'),
+    st(rulesDone()+' de '+rulesAll(),'reglas dominadas'),st(ALLW.filter(w=>{ const it=S.it[w.k]; return it&&!isMastered(w.k)&&(it.tw||0)>=1; }).length,'palabras en camino (ya escritas bien un día)'),
     st(tot?Math.round(ok/tot*100)+' %':'—','de acierto'),st(timeText(S.life.secs||0),'jugando'),
     st(days,'días con juego'),st(S.life.sessions||0,'rondas del día')));
   testChart(b);
@@ -374,7 +374,7 @@ function sheetSettings(b){
 
   /* sesión */
   b.appendChild(H('h2.sec',{text:'Ritmo'}));
-  const sizes=[['short','Suave','rondas de 15 · mínimo 350 puntos'],['normal','Normal','rondas de 20 · mínimo 500 puntos'],['long','Intenso','rondas de 25 · mínimo 750 puntos']];
+  const sizes=[['short','Suave','rondas de 15 · mínimo 300 puntos'],['normal','Normal','rondas de 20 · mínimo 400 puntos'],['long','Intenso','rondas de 25 · mínimo 600 puntos']];
   b.appendChild(H('div.sizes',null,sizes.map(s=>H('button'+(S.opt.size===s[0]?'.on':''),{type:'button',onclick:()=>{ S.opt.size=s[0]; save(); rebuildSheet(); hud(); }},H('b',{text:s[1]}),H('span',{text:s[2]})))));
 
   if(S.skins&&S.skins.length>1){
@@ -525,7 +525,7 @@ function welcome(){
     H('p.msub',{text:'Neerlandés para hispanohablantes: un rato cada día.'}),
     H('ul.wlist',null,
       H('li',null,H('b',{text:'Un botón: Jugar.'}),' Cada ronda mezcla palabras nuevas, repasos, gramática, frases y oído. El mínimo del día son unas tres rondas.'),
-      H('li',null,H('b',{text:'Se aprende escribiendo'}),': cada palabra nueva te la presento y, desde ahí, la escribes. Lo que fallas vuelve enseguida; lo que aciertas, cada vez más tarde.'),
+      H('li',null,H('b',{text:'De menos a más'}),': cada palabra nueva te la presento; primero la eliges, luego la reconoces de oído y, cuando ya te sale, la escribes. Lo que fallas vuelve enseguida; lo que aciertas, cada vez más tarde.'),
       H('li',null,H('b',{text:'Apuntes'}),': la teoría en corto, para cuando tengas dudas.'),
       H('li',null,H('b',{text:'Liga'}),': cada semana, quién hace más puntos; cada día, quién ha cumplido.')),
     H('button.btn.solid.big',{type:'button',text:'Empezar',onclick:()=>{ S.welcomed=true; S.seen6=true; save(); closeModal(); if(!S.me) askProfile(); }}));
@@ -538,8 +538,8 @@ function whatsNew(){
     H('p.msub',{text:'Tus puntos, tu nivel y tu racha siguen igual.'}),
     H('ul.wlist',null,
       H('li',null,H('b',{text:'Perfiles y liga'}),': cada uno entra con su nombre, y cada semana se ve quién hace más puntos y quién cumple el mínimo.'),
-      H('li',null,H('b',{text:'Dominada, de verdad'}),': una palabra solo cuenta como dominada cuando la has escrito bien tres días distintos. Las que no, vuelven a «aprendiendo» y te las iré preguntando.'),
-      H('li',null,H('b',{text:'Más escribir'}),': palabras, huecos de gramática y frases enteras.'),
+      H('li',null,H('b',{text:'Dominada, de verdad'}),': una palabra solo cuenta como dominada cuando la has escrito bien dos días distintos. Las que no, vuelven a «aprendiendo» y te las iré preguntando.'),
+      H('li',null,H('b',{text:'Primero lo más usado'}),': las palabras nuevas salen por orden de importancia, pocas cada día, y siempre presentadas antes.'),
       H('li',null,H('b',{text:'La corrección no salta sola'}),': se queda, con la regla, hasta que pulses Seguir.'),
       H('li',null,H('b',{text:'Apuntes'}),': la teoría de cada regla, con ejemplos. Y una prueba cada semana para ver si subes.')),
     H('button.btn.solid.big',{type:'button',text:'Vamos',onclick:()=>{ S.seen6=true; save(); closeModal(); if(!S.me) askProfile(); }}));

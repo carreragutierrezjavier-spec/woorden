@@ -13,7 +13,8 @@ const THEMES={}, TKEYS=[];
 function addTheme(key,name,pairs,lvFn){
   if(!THEMES[key]){ THEMES[key]={k:key,n:name,lv:TH_LV[key]||2,w:[]}; TKEYS.push(key); }
   const t=THEMES[key];
-  pairs.forEach(([nl,es])=>{ t.w.push({nl,es,th:key,k:'w:'+nl,lv:lvFn?lvFn(t.w.length):t.lv}); });
+  /* lv: importancia de la palabra (1 = imprescindible … 7 = muy concreta); si no está clasificada, la del tema */
+  pairs.forEach(([nl,es])=>{ t.w.push({nl,es,th:key,k:'w:'+nl,lv:TIER[nl]||(lvFn?lvFn(t.w.length):t.lv)}); });
 }
 const splitPairs=str=>str.split(';').map(s=>{ const i=s.indexOf('='); return [s.slice(0,i).trim(),s.slice(i+1).trim()]; }).filter(p=>p[0]&&p[1]);
 Object.keys(WT).forEach(k=>addTheme(k,WT[k][0],WT[k][1]));

@@ -5,10 +5,13 @@
 - **Perfiles y liga**: cada jugador entra con nombre y código. El progreso se guarda en el móvil y en la nube
   (Supabase, tabla `woorden_players`, solo accesible por tres funciones: `woorden_join`, `woorden_save`, `woorden_league`).
   La liga es semanal (lunes a domingo) y se calcula con los puntos de cada día. `js/net.js`.
-- **Dominada** = repasos ya espaciados y, en palabras, escrita bien tres días distintos (`it.tw`).
-- **Más escribir**: una palabra nueva se presenta y después siempre se escribe; los huecos de gramática se escriben
-  (salvo regla nueva o muchos fallos) y una regla solo se domina con respuestas escritas; frases completas (`write`)
-  y prueba semanal (`test`). Sin la historia por capítulos.
+- **Escalera de cada palabra** (`wlevel`): se presenta → se elige entre cuatro → se reconoce (de oído o leyendo) → se escribe.
+  Cada acierto sube un peldaño y cada fallo baja uno; con dos fallos seguidos, o semanas sin verla, se vuelve a presentar.
+  **Dominada** = repasos ya espaciados y escrita bien dos días distintos (`it.tw`).
+- **Importancia**: `tools/make-tiers.py` clasifica cada palabra de 1 (imprescindible) a 7 (muy concreta) por frecuencia de uso
+  real; las nuevas salen en ese orden, como mucho 3 por ronda y unas 12–20 al día.
+- **Gramática**: casi siempre cuatro opciones; el hueco solo se escribe a veces cuando la regla ya está dominada.
+  Si una regla va mal, antes de preguntarla se repasa la teoría. Frases completas (`write`) y prueba semanal (`test`), en Practicar.
 - **La corrección no salta sola**, salvo al escribir bien algo que no trae regla, y en el Blitz.
 - **Apuntes** (`js/notes.js`): una ficha por regla con ejemplos, tabla de verbos, expresiones y diccionario.
 - Fuera: cofres, ruleta, tienda, azulejos y misiones.
