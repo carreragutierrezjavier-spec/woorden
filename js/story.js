@@ -8,12 +8,12 @@ function openStory(id){
   openSheet('Historia',b=>{ if(id) storyRead(b,id); else storyList(b); });
 }
 function storyList(b){
-  b.appendChild(H('p.sheetnote',{text:'Mateo, un ingeniero de Cádiz, empieza a trabajar en un astillero cerca de Róterdam y se muda a Delft. Cada día que cumples tu objetivo se abre un capítulo nuevo.'}));
+  b.appendChild(H('p.sheetnote',{text:'Mateo, un ingeniero de Cádiz, empieza a trabajar en un astillero cerca de Róterdam y se muda a Delft. Cada día que cumples el mínimo se abre un capítulo nuevo.'}));
   STORY.forEach((c,i)=>{
     const open=i<S.story.u, done=!!S.story.done[c.id];
     const row=H('button.chap'+(open?'':'.locked')+(done?'.done':''),{type:'button',disabled:!open||null,onclick:()=>{ b.innerHTML=''; storyRead(b,c.id); }},
       H('span.chn',{text:String(i+1)}),
-      H('span.cht',null,H('b',{text:open?c.t:'Capítulo '+(i+1)}),H('small',{text:open?(c.te||'')+(done?' · leído':''):'Se abre cuando cumplas el objetivo de un día'})));
+      H('span.cht',null,H('b',{text:open?c.t:'Capítulo '+(i+1)}),H('small',{text:open?(c.te||'')+(done?' · leído':''):'Se abre cuando cumplas el mínimo de un día'})));
     b.appendChild(row);
   });
 }
@@ -65,12 +65,11 @@ function storyRead(b,id){
       if(first&&S.day.done&&S.story.lu!==T()&&S.story.u===idx+1&&S.story.u<STORY.length){ S.story.u++; S.story.lu=T(); }
       const xp=first?award(15+ok*5):0;
       if(first){ ev({t:'story'}); life('chapters'); }
-      let tile=null; if(first&&Math.random()<0.35) tile=grantTile(drawTile());
-      save(true); checkAch(true); hud();
+      save(true); checkAch(true); hud(); if(typeof queueSync==='function') queueSync(true);
       qb.append(H('p.mtitle',{text:ok+' de '+c.q.length+' bien'}),
-        H('p.msub',{text:first?'+'+xp+' XP'+(tile?(tile.dupe?' · azulejo repetido':' · azulejo nuevo: '+tile.tile.nl):''):'Ya lo habías leído.'}));
+        H('p.msub',{text:first?'+'+xp+' XP':'Ya lo habías leído.'}));
       const nextCh=STORY[idx+1];
-      if(nextCh) qb.appendChild(H('p.setnote',{text:idx+1<S.story.u?'El capítulo '+(idx+2)+' ya está abierto.':'El capítulo '+(idx+2)+' se abre cuando cumplas el objetivo de '+(S.day.done?'mañana':'hoy')+'.'}));
+      if(nextCh) qb.appendChild(H('p.setnote',{text:idx+1<S.story.u?'El capítulo '+(idx+2)+' ya está abierto.':'El capítulo '+(idx+2)+' se abre cuando cumplas el mínimo de '+(S.day.done?'mañana':'hoy')+'.'}));
       qb.append(H('button.btn.solid.big',{type:'button',text:idx+1<S.story.u&&nextCh?'Leer el capítulo '+(idx+2):'Volver',onclick:()=>{ if(idx+1<S.story.u&&nextCh){ b.innerHTML=''; storyRead(b,nextCh.id); } else { closeSheet(); refreshUI(); } }}));
     };
     ask();

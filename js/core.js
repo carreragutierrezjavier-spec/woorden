@@ -42,7 +42,7 @@ function blank(){
     opt:{sfx:true,voice:true,vname:'',rate:0.8,size:'normal',wmode:'type'},
     inv:{freeze:0,time15:0,fifty:0,hint:0},skins:['delft'],skin:'delft',
     stats:{},life:{},mis:{d:0,list:[]},ach:{},tiles:{},log:{},custom:[],pins:['werk','jachtbouw'],nem:{},pend:0,
-    srs:2,sk:{},td:{d:0,k:{},r:0},flags:[],story:{u:1,done:{},lu:0}};
+    srs:2,sk:{},td:{d:0,k:{},r:0},flags:[],story:{u:1,done:{},lu:0},tests:{},me:null};
 }
 function fill(s){
   const b=blank(), oldSrs=s.srs!==2;
@@ -51,6 +51,15 @@ function fill(s){
   s.opt=Object.assign(b.opt,s.opt); s.inv=Object.assign(b.inv,s.inv); s.day=Object.assign(b.day,s.day); s.story=Object.assign(b.story,s.story);
   if(oldSrs) migrateSrs(s);
   /* la voz se entendía mal: más despacio para todos los que la tenían a la velocidad de antes */
+  /* versión 6: «dominada» exige haberla escrito bien tres días distintos. Las que estaban dominadas sin eso
+     vuelven a «aprendiendo» y se comprueban escribiéndolas en los próximos días. Los puntos no cambian. */
+  if(!s.v6){
+    s.v6=1; const t=T();
+    /* lo personal (errores de tus textos) solo para quien ya venía jugando */
+    s.own=(s.xp||0)>=1500||!!(s.sk&&s.sk.mios&&s.sk.mios.n);
+    if(!(s.xp>0)) s.pins=[];
+    for(const k in s.it){ const it=s.it[k]; if(k.slice(0,2)!=='w:'||it.tw!=null) continue; it.tw=0; if((it.iv||0)>=14) it.d=Math.min(it.d||t,t+hash(k)%12); }
+  }
   if(!s.vfix){ s.vfix=1; if(!s.opt.rate||Math.abs(s.opt.rate-0.9)<0.01) s.opt.rate=0.8; else if(Math.abs(s.opt.rate-0.75)<0.01) s.opt.rate=0.65; else if(Math.abs(s.opt.rate-1.05)<0.01) s.opt.rate=0.95; }
   return s;
 }
@@ -140,10 +149,13 @@ const ivStage=iv=>iv<=0?1:iv<3?2:iv<7?3:iv<14?4:iv<30?5:iv<60?6:iv<120?7:iv<240?
 const stage=k=>{ const it=S.it[k]; return it?(it.r||it.iv>0?ivStage(it.iv||0):0):0; };
 const seen=k=>!!S.it[k];
 const isDue=k=>{ const it=S.it[k]; return !!it&&it.d<=T(); };
-const isMastered=k=>{ const it=S.it[k]; return !!it&&(it.iv||0)>=MATURE; };
+/* dominada: repasos ya muy espaciados y, si es una palabra, escrita bien al menos tres días distintos */
+const NEED_TW=3;
+const needsTyping=k=>k.slice(0,2)==='w:';
+const isMastered=k=>{ const it=S.it[k]; return !!it&&(it.iv||0)>=MATURE&&(!needsTyping(k)||(it.tw||0)>=NEED_TW); };
 const mastered=(list,keyFn)=>list.filter(x=>isMastered(keyFn?keyFn(x):x.k)).length;
 const learned=(list,keyFn)=>list.filter(x=>seen(keyFn?keyFn(x):x.k)).length;
-const newIt=t=>({iv:0,ef:2.5,d:t,w:0,r:0,ls:t,lr:null});
+const newIt=t=>({iv:0,ef:2.5,d:t,w:0,r:0,ls:t,lr:null,fs:t});
 /* la presentación de una palabra nueva: queda «vista», aprendiéndola */
 function markSeen(k){ if(!S.it[k]){ S.it[k]=newIt(T()); save(); return true; } return false; }
 function mark(k,good,opt){
@@ -158,6 +170,7 @@ function mark(k,good,opt){
   }
   if(good){
     it.r++;
+    if(opt.typed&&it.td!==t&&(it.fs||0)<t){ it.tw=(it.tw||0)+1; it.td=t; }  /* escrita bien: cuenta una vez por día, y no el día que la conoces */
     if(opt.known) it.iv=Math.max(it.iv,10);                 /* la sabía sin haberla visto nunca */
     else if(it.iv<=0) it.iv=1;                               /* aprendiéndola: vuelve mañana */
     else if(due){                                            /* repaso a tiempo (o con retraso): el intervalo crece */
@@ -166,6 +179,8 @@ function mark(k,good,opt){
       it.ef=Math.min(2.8,it.ef+0.02);
     }
     else{ save(); return isNew; }                            /* repasada antes de tiempo: no cambia nada */
+    /* una palabra no se espacia mucho hasta haberla escrito bien tres días: mañana, a los 3 días, a la semana */
+    if(needsTyping(k)&&(it.tw||0)<NEED_TW) it.iv=Math.min(it.iv,[1,3,7][it.tw||0]);
     it.d=t+it.iv;
   }else{
     it.w++; it.ef=Math.max(1.3,it.ef-(opt.near?0.1:0.2)); it.iv=0;
@@ -176,9 +191,10 @@ function mark(k,good,opt){
   save(); return isNew;
 }
 function markNear(k){ return mark(k,false,{near:true}); }
-function markKnown(k){ const t=T(), it=S.it[k]||newIt(t); Object.assign(it,{iv:Math.max(it.iv||0,30),ef:2.6,d:t+30,ls:t,lr:1}); it.r=(it.r||0)+1; S.it[k]=it; save(); }
+/* «ya me la sé»: no se da por dominada; mañana se comprueba escribiéndola */
+function markKnown(k){ const t=T(), it=S.it[k]||newIt(t); Object.assign(it,{iv:Math.max(it.iv||0,1),ef:2.6,d:t+1,ls:t,lr:1}); it.r=Math.max(1,it.r||0); S.it[k]=it; save(); }
 function dueIn(k){ const it=S.it[k]; return it?it.d-T():null; }
-function statusOf(k){ const it=S.it[k]; if(!it) return 'new'; return (it.iv||0)>=MATURE?'done':'learning'; }
+function statusOf(k){ const it=S.it[k]; if(!it) return 'new'; return isMastered(k)?'done':'learning'; }
 
 /* ---------- lo que ya ha salido hoy: para no repetir ---------- */
 function td(){ const t=T(); if(!S.td||S.td.d!==t) S.td={d:t,k:{},r:0}; return S.td; }
@@ -206,8 +222,11 @@ const LEVELS=[[0,'Toerist'],[300,'Nieuwkomer'],[800,'Fietser'],[1600,'Kaasliefhe
   [50000,'Molenaar'],[70000,'Dijkgraaf'],[95000,'Burgemeester'],[130000,'Koning van de polder']];
 function levelOf(xp){ let i=0; for(let k=0;k<LEVELS.length;k++) if(xp>=LEVELS[k][0]) i=k; return i; }
 /* objetivo del día: unas tres rondas del día (15–20 minutos) */
-const GOALS={short:400,normal:600,long:850};
-const goalXp=()=>GOALS[S.opt.size]||250;
+const GOALS={short:400,normal:550,long:800};
+const goalXp=()=>GOALS[S.opt.size]||550;
+/* semanas (de lunes a domingo), para la liga */
+const weekStart=t=>{ t=t==null?T():t; return t-((dayDate(t).getUTCDay()+6)%7); };
+function weekXp(ws){ let x=0; for(let d=ws;d<ws+7;d++) x+=(S.log[d]||{}).x||0; return x; }
 
 /* ---------- comprobar respuestas ---------- */
 const DIA=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'');

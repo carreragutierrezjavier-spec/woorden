@@ -2,7 +2,8 @@
 /* Woorden · partida: cómo se arma cada sesión y cómo funciona cada tipo de ejercicio */
 
 let R=null, TIMER=null;
-const CRIT_P=0.07;
+/* ejercicios en los que la respuesta se escribe (o se monta entera): son los que cuentan para dominar una palabra */
+const TYPED={type:1,ear:1,tiles:1,verb:1,country:1,write:1};
 function startRun(cfg){
   stopTimer(); hush();
   R=Object.assign({i:0,ok:0,bad:0,xp:0,coins:0,combo:0,maxCombo:0,misses:[],newWords:[],crits:0,news:0,t0:Date.now(),answered:false,key:null},cfg);
@@ -73,10 +74,9 @@ function setCombo(c,silent){
   if(!silent&&c>=3){ e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); }
   if(!silent&&(c===10||c===20)) ev({t:'combo',v:c});
 }
-function critFx(){ const f=H('div.critfx',null,H('b',{text:'¡Golpe crítico!'}),H('span',{text:'XP ×3'})); document.body.appendChild(f); setTimeout(()=>f.remove(),1100); }
 
 /* registra una respuesta: estadísticas, repaso espaciado, XP, combo y misiones */
-const AREA={'mc-es':'v','mc-nl':'v','mc-ear':'v',type:'v',intro:'v',dehet:'g',gap:'g',verb:'g',vq:'g',vintro:'g',rule:'g',match:'v',country:'v',tiles:'f',chat:'c',hear:'l',num:'l',pair:'l',ear:'l'};
+const AREA={'mc-es':'v','mc-nl':'v','mc-ear':'v',type:'v',intro:'v',dehet:'g',gap:'g',verb:'g',vq:'g',vintro:'g',rule:'g',match:'v',country:'v',tiles:'f',write:'f',chat:'c',hear:'l',num:'l',pair:'l',ear:'l'};
 const areaOf=s=>s.hear?'l':(s.t==='tiles'&&!s.p?'v':(AREA[s.t]||'v'));
 function answer(o){
   const s=R.cur; R.answered=true;
@@ -89,7 +89,7 @@ function answer(o){
     markShown(o.key);
     fresh=(!!s.probe||!!s.nw)&&!S.it[o.key];
     if(o.near&&!fresh) wasNew=!S.it[o.key], markNear(o.key);
-    else{ knew=!!(s.probe&&o.good&&s.t==='type'); wasNew=mark(o.key,o.good,{known:knew,first:fresh}); }
+    else{ knew=!!(s.probe&&o.good&&s.t==='type'); wasNew=mark(o.key,o.good,{known:knew,first:fresh,typed:!!TYPED[s.t]&&!R.hinted}); }
     /* palabras nuevas seguidas que no sabías: las siguientes se presentan antes de preguntarlas */
     if(s.probe) R.pf=o.good?0:(R.pf||0)+1;
   }
@@ -99,20 +99,19 @@ function answer(o){
   }
   if(o.good){
     R.ok++; life('ok'); setCombo(R.combo+1);
+    /* el combo sube los puntos poco a poco, hasta el doble */
     const steps=Math.min(4,Math.floor(R.combo/5));
-    let xp=o.xp*(R.timed?1+steps*0.75:1+steps*0.25), crit=false;
-    if(Math.random()<CRIT_P){ crit=true; xp*=3; R.crits++; life('crits'); }
+    let xp=o.xp*(1+steps*0.25);
     if(R.hinted) xp/=2;
-    award(xp,crit); addCoins(crit?3:1); sfx(crit?'crit':'ok',R.combo);
+    award(xp); sfx('ok',R.combo);
     $('pXp').textContent='+'+R.xp+' XP';
-    if(crit){ critFx(); ev({t:'crit'}); }
     ev({t:'ok',type:o.type||s.t,cat:o.cat,mode:R.mode,listen:!!o.listen});
   }else{
     R.bad++; life('bad'); setCombo(0); sfx('bad');
     if(o.partial){ award(o.partial); $('pXp').textContent='+'+R.xp+' XP'; }
     if(o.miss&&!fresh&&!R.misses.some(m=>m[0]===o.miss[0])) R.misses.push(o.miss);
     /* lo fallado vuelve unos pasos después, hasta dos veces en la misma ronda */
-    if(!R.timed&&(s.rq||0)<2){ R.steps.splice(Math.min(R.steps.length,R.i+rnd(3,5)),0,Object.assign({},s,{re:true,rq:(s.rq||0)+1,probe:false,np:false,opt:0})); trimRound(); }
+    if(!R.timed&&!R.test&&(s.rq||0)<2){ R.steps.splice(Math.min(R.steps.length,R.i+rnd(3,5)),0,Object.assign({},s,{re:true,rq:(s.rq||0)+1,probe:false,np:false,opt:0})); trimRound(); }
     save();
   }
 }
@@ -139,7 +138,8 @@ function showFb(o){
   if(o.flag){ const fl=H('button.linkbtn.flag',{type:'button',text:'Creo que mi respuesta también vale',onclick:()=>{ flagIt(o.flag); fl.remove(); }}); fb.appendChild(fl); }
   R.key=e=>{ if(e.key==='Enter'){ e.preventDefault(); advance(); } };
   { const a=document.activeElement; if(a&&a.classList&&a.classList.contains('txt')) requestAnimationFrame(()=>{ try{ a.scrollIntoView({block:'nearest'}); }catch(e){} }); }
-  if(o.kind==='ok'&&o.auto!==false) R.autoT=setTimeout(()=>{ if(R) advance(); },o.auto||1150);
+  /* no salta sola: se queda hasta que pulses Seguir. Solo pasa sola (quick) cuando has escrito bien algo que no trae regla */
+  if(o.kind==='ok'&&o.quick) R.autoT=setTimeout(()=>{ if(R) advance(); },o.quick===true?1200:o.quick);
 }
 /* si el ejercicio tenía otra respuesta válida: cuenta como acierto, se aparta y queda apuntado para revisarlo */
 function flagIt(f){
@@ -152,17 +152,7 @@ function flagIt(f){
   const j=R.steps.findIndex((x,i)=>i>R.i&&x.key===k&&x.re); if(j>=0) R.steps.splice(j,1);
   save(); toast('Apuntada para revisarla. Te la cuento como bien.');
 }
-function renderPowers(){
-  const p=$('powers'); p.innerHTML=''; const list=[];
-  if(R.fiftyFn) list.push(['fifty','50/50',()=>R.fiftyFn&&R.fiftyFn()]);
-  if(R.hintFn) list.push(['hint','Pista',()=>R.hintFn&&R.hintFn()]);
-  if(R.timed&&!R.t15) list.push(['time15','+15 s',()=>{ R.dur+=15000; R.t15=true; return true; }]);
-  list.forEach(([id,label,fn])=>{
-    const n=S.inv[id]||0; if(!n) return;
-    p.appendChild(H('button.pw',{type:'button',onclick:()=>{ if(R.answered||!(S.inv[id]>0)) return; if(fn()===false) return; S.inv[id]--; save(); renderPowers(); }},label,H('b',{text:n})));
-  });
-  p.hidden=!p.children.length;
-}
+function renderPowers(){ $('powers').hidden=true; }
 function qCard(label,prompt,sub){
   return H('div.qcard',null,label?H('span.qlabel',{text:label}):null,
     prompt==null?null:(prompt.nodeType?H('p.qprompt',null,prompt):H('p.qprompt',{text:prompt})),
@@ -252,7 +242,7 @@ RENDER.match=function(s,st){
     if(!sel||sel.side===side){ if(sel) sel.b.classList.remove('on'); sel={b,w,side}; b.classList.add('on'); if(side==='nl') say(w.nl,0.9); return; }
     const a=sel; sel=null; a.b.classList.remove('on');
     if(a.w===w){ [a.b,b].forEach(x=>{ x.disabled=true; x.classList.add('ok'); }); if(side==='nl') say(w.nl,0.9); sfx('ok',ws.length-left+1); left--;
-      if(!left){ const good=errs<=1; answer({good,xp:10+Math.max(0,5-errs*2),key:s.key,cat:s.cat,type:'mc'}); after(good,{kind:good?'ok':'near',title:errs?'Hecho, con '+pl(errs,'fallo','fallos'):'¡Todas a la primera!',auto:1100}); } }
+      if(!left){ const good=errs<=1; answer({good,xp:10+Math.max(0,5-errs*2),key:s.key,cat:s.cat,type:'mc'}); after(good,{kind:good?'ok':'near',title:errs?'Hecho, con '+pl(errs,'fallo','fallos'):'¡Todas a la primera!',quick:good?1100:0}); } }
     else { errs++; sfx('bad'); [a.b,b].forEach(x=>{ x.classList.add('bad'); setTimeout(()=>x.classList.remove('bad'),450); }); }
   };
   shuffle(ws.slice()).forEach(w=>{ const b=H('button.mbtn',{type:'button',onclick:()=>pickB(b,w,'nl')},nlNode(w.nl)); colA.appendChild(b); });
@@ -293,7 +283,7 @@ RENDER.type=RENDER.ear=function(s,st){
     const ex=s.probe&&!good?exampleFor(w):null;
     const pnote=s.probe?(good?'No te la vuelvo a preguntar hasta dentro de unos días.':(j.v==='near'?'':'Es nueva para ti. ')+'Te la pregunto otra vez dentro de un momento.'):'';
     showFb({kind:j.v,title:good?(s.probe?'¡Ya la sabías!':'Correcto'):(j.v==='near'?'Casi':(give?'Era esto':'No era eso')),nl:w.nl,es:w.es,
-      note:[j.note,pnote].filter(Boolean).join(' '),speak:w.nl,auto:s.probe?1700:0,
+      note:[j.note,pnote].filter(Boolean).join(' '),speak:w.nl,quick:good&&!j.note&&!s.probe,
       node:ex?H('div.introex.fbex',null,H('p',null,H('span',{text:ex[0]}),speakBtn(ex[0],true,0.9)),H('small',{text:ex[1]})):null,
       extra:(!good&&!give)?'Has escrito: «'+inp.value.trim()+'»':''});
   };
@@ -420,31 +410,104 @@ RENDER.rule=function(s,st){
   R.key=e=>{ if(e.key==='Enter'){ e.preventDefault(); done(); } };
 };
 
-/* gramática: hueco con opciones */
+/* gramática: hueco. Al principio se elige; cuando la regla ya te sale (7 de cada 10), el hueco se escribe */
 RENDER.gap=function(s,st){
   const g=s.g, sk=SK[g.sk]||{n:'Gramática',tip:''}, hasBlank=g.q.includes('___');
   const prompt=H('span.gapq'); let blankEl=null;
   if(hasBlank){ const parts=g.q.split('___'); blankEl=H('span.blank',{text:'  '}); prompt.append(parts[0],blankEl,parts[1]); }
   else prompt.textContent=g.q;
-  const card=qCard(sk.grp==='prep'?'Preposiciones':sk.n,prompt,g.es); st.appendChild(card);
+  const isPrep=sk.grp==='prep', pa=String(g.a).toLowerCase();
+  if(s.wr==null){
+    /* en preposiciones cuenta el conjunto: si en general ya te salen, se escriben */
+    let st0=skillState(g.sk);
+    if(isPrep){ let n=0, ok=0; SKEYS.forEach(id=>{ if(id.slice(0,5)==='prep:'){ const x=skillState(id); n+=x.n; ok+=x.acc*Math.min(20,x.n); } }); const den=SKEYS.reduce((a,id)=>a+(id.slice(0,5)==='prep:'?Math.min(20,skillState(id).n):0),0); st0={n,acc:den?ok/den:0}; }
+    s.wr=!R.timed&&!s.re&&hasBlank&&g.a.length<=24&&!/[→:]/.test(g.q)&&st0.n>=8&&st0.acc>=0.7&&Math.random()<0.6;
+  }
+  const card=qCard((isPrep?'Preposiciones':sk.n)+(s.wr?' · escríbelo':''),prompt,g.es); st.appendChild(card);
   const full=hasBlank?g.q.replace('___',g.a):g.a;
   /* lo que se lee en voz alta: solo la parte en neerlandés */
   const spoken=hasBlank?full.split('→').pop().split(': ').pop().trim():g.a;
-  const opts=shuffle([g.a,...g.o]);
-  const box=optionList(st,opts,o=>o,o=>o===g.a,(o,good)=>{
+  const finish=(good,given,near,note0)=>{
     if(blankEl){ blankEl.textContent=g.a; blankEl.classList.add('ok'); }
     card.classList.add(good?'flash-ok':'flash-bad');
-    answer({good,xp:8,key:s.key,cat:s.cat,miss:[full,g.es],type:'gap'});
+    answer({good,near,xp:s.wr?12:8,key:s.key,cat:s.cat,miss:[full,g.es],type:'gap'});
     if(!R.timed) autoSay(spoken,0.9);
-    /* al fallar: la solución, la pista de esta frase y para qué sirve lo correcto (en preposiciones, para qué se usa esa) */
-    const isPrep=sk.grp==='prep', pa=String(g.a).toLowerCase(), ptip=isPrep?PREP_TIPS[pa]:'';
-    const tip=good?g.tip:(g.tip||(isPrep?'':sk.tip));
-    const rule=good?'':(isPrep?ptip:(g.tip&&sk.tip&&sk.tip!==g.tip?sk.tip:''));
-    after(good,{kind:good?'ok':'bad',title:good?'Correcto':(isPrep?'No era «'+o+'», era «'+g.a+'»':'Era «'+g.a+'»'),sol:good?null:full,speak:spoken,
-      note:tip,rule,ruleT:isPrep?'«'+pa+'» se usa para: ':'La regla: ',auto:good&&!g.tip?1000:(good?2000:false),
-      flag:(!good&&!String(s.key||'').startsWith('gen:'))?{k:s.key,ans:o,q:g.q,miss:full}:null});
-  });
+    /* siempre, acierto o fallo: la pista de esta frase y la regla (en preposiciones, para qué se usa la correcta) */
+    const tip=g.tip||(isPrep?'':sk.tip);
+    const rule=isPrep?(PREP_TIPS[pa]||''):(g.tip&&sk.tip&&sk.tip!==g.tip?sk.tip:'');
+    after(good,{kind:good?'ok':(near?'near':'bad'),title:good?'Correcto':(near?'Casi: era «'+g.a+'»':(given==null?'Era «'+g.a+'»':(isPrep?'No era «'+given+'», era «'+g.a+'»':'Era «'+g.a+'»'))),sol:good?null:full,speak:spoken,
+      note:[note0,tip].filter(Boolean).join(' '),rule,ruleT:isPrep?'«'+pa+'» se usa para: ':'La regla: ',
+      flag:(!good&&given&&!String(s.key||'').startsWith('gen:'))?{k:s.key,ans:given,q:g.q,miss:full}:null});
+  };
+  if(s.wr){
+    const inp=textInput('Lo que falta…'), chk=H('button.btn.solid',{type:'button',text:'Comprobar'});
+    st.appendChild(H('div.ansrow',null,inp,chk));
+    const skip=H('button.linkbtn',{type:'button',text:'No lo sé'}), skipRow=H('div.row.center',null,skip); st.appendChild(skipRow);
+    const submit=give=>{
+      if(R.answered) return;
+      if(!give&&!inp.value.trim()){ inp.focus(); return; }
+      const i=norm(inp.value), n=norm(g.a), good=!give&&i===n, near=!give&&!good&&n.length>=6&&lev(i,n)===1;
+      lockInput(inp); inp.classList.add(good?'f-ok':'f-bad'); chk.disabled=true; skipRow.remove();
+      finish(good,give?null:inp.value.trim(),near,good?diaNote(inp.value,g.a):(near?'Se te ha ido una letra.':''));
+    };
+    chk.addEventListener('click',()=>submit(false)); skip.addEventListener('click',()=>submit(true));
+    R.key=e=>{ if(e.key==='Enter'){ e.preventDefault(); submit(false); } };
+    focusNow(inp);
+    return;
+  }
+  const opts=shuffle([g.a,...g.o]);
+  const box=optionList(st,opts,o=>o,o=>o===g.a,(o,good)=>finish(good,o,false,''));
   if(opts.length===2) box.classList.add('two');
+};
+
+/* frase entera: te la doy en español y la escribes en neerlandés */
+function lcsMark(target,input){
+  const a=target, b=input, m=[]; for(let i=0;i<=a.length;i++){ m[i]=[0]; } for(let j=0;j<=b.length;j++) m[0][j]=0;
+  for(let i=1;i<=a.length;i++) for(let j=1;j<=b.length;j++) m[i][j]=a[i-1]===b[j-1]?m[i-1][j-1]+1:Math.max(m[i-1][j],m[i][j-1]);
+  const ok=new Array(a.length).fill(false); let i=a.length, j=b.length;
+  while(i>0&&j>0){ if(a[i-1]===b[j-1]){ ok[i-1]=true; i--; j--; } else if(m[i-1][j]>=m[i][j-1]) i--; else j--; }
+  return ok;
+}
+function judgeSent(input,targets){
+  const i=norm(input); if(!i) return {v:'bad'};
+  for(const t of targets){ if(i===norm(t)) return {v:'ok',note:diaNote(input.replace(/[.?!]+$/,''),t.replace(/[.?!]+$/,''))}; }
+  /* una sola palabra con una letra bailada: vale, con aviso */
+  for(const t of targets){
+    const iw=i.split(' '), tw=norm(t).split(' ');
+    if(iw.length===tw.length){ const d=tw.map((w,k)=>w===iw[k]?-1:k).filter(k=>k>=0); if(d.length===1&&tw[d[0]].length>=4&&lev(iw[d[0]],tw[d[0]])===1) return {v:'near',note:'Ojo con la ortografía: se escribe «'+t.replace(/[.?!]+$/,'').split(/\s+/)[d[0]]+'».'}; }
+  }
+  return {v:'bad'};
+}
+RENDER.write=function(s,st){
+  const p=s.p;
+  const card=qCard('Escribe la frase en neerlandés',p.s,null); st.appendChild(card);
+  const hintEl=H('p.hint'); card.appendChild(hintEl);
+  const inp=H('textarea.txt.sent',{rows:2,autocomplete:'off',autocapitalize:'off',autocorrect:'off',spellcheck:'false',enterkeyhint:'done',placeholder:'En neerlandés…'});
+  const chk=H('button.btn.solid',{type:'button',text:'Comprobar'});
+  st.append(inp,H('div.row',null,chk,
+    H('button.linkbtn',{type:'button',text:'Ver las palabras',onclick:e=>{ if(R.answered||R.hinted) return; R.hinted=true; hintEl.textContent=shuffle(tokens(p.n)).join(' · '); e.target.remove(); }}),
+    H('button.linkbtn',{type:'button',text:'No lo sé',onclick:()=>submit(true)})));
+  const targets=[p.n].concat(p.a||[]);
+  function submit(give){
+    if(R.answered) return;
+    if(!give&&!inp.value.trim()){ inp.focus(); return; }
+    const j=give?{v:'bad'}:judgeSent(inp.value,targets), good=j.v!=='bad';
+    lockInput(inp); inp.classList.add(good?'f-ok':'f-bad'); st.querySelector('.row').remove();
+    card.classList.add(good?'flash-ok':'flash-bad');
+    answer({good,xp:j.v==='ok'?16:12,key:s.key,cat:s.cat,miss:[p.n,p.s],type:'write'});
+    autoSay(p.n,0.9);
+    let node=null;
+    if(!good&&!give){
+      const tw=p.n.replace(/[.,!?¿¡…:]/g,'').split(/\s+/).filter(Boolean), ok=lcsMark(tw.map(norm),norm(inp.value).split(' '));
+      node=H('p.fbs.diff',null,tw.map((w,k)=>H('span'+(ok[k]?'':'.dw'),{text:w+' '})));
+    }
+    showFb({kind:j.v==='ok'?'ok':(good?'near':'bad'),title:j.v==='ok'?'Perfecto':(good?'Bien, con una errata':(give?'La frase':'Así va')),sol:node?null:p.n,node,
+      note:j.note||'',extra:p.t?'Regla: '+p.t:'',speak:p.n,
+      flag:(!good&&!give)?{k:s.key,ans:inp.value.trim(),q:p.n,miss:p.n}:null});
+  }
+  chk.addEventListener('click',()=>submit(false));
+  R.key=e=>{ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); submit(false); } };
+  focusNow(inp);
 };
 
 /* verbos: las cuatro formas */
@@ -507,7 +570,7 @@ RENDER.country=function(s,st){
     const line=land+'. Ik ben '+adj+'.';
     autoSay(line,0.9);
     showFb({kind:all?'ok':((m1||m2)?'near':'bad'),title:all?'Correcto':'La respuesta',sol:land+' · '+adj,note,
-      extra:'Hij is een '+first(c[3])+'. · Zij is een '+first(c[4])+'.',speak:line,auto:all?1700:false});
+      extra:'Hij is een '+first(c[3])+'. · Zij is een '+first(c[4])+'.',speak:line});
   };
   chk.addEventListener('click',()=>submit(false)); skip.addEventListener('click',()=>submit(true));
   R.key=e=>{ if(e.key!=='Enter') return; e.preventDefault(); if(document.activeElement===i1) i2.focus(); else submit(false); };
@@ -669,17 +732,16 @@ function endRun(quit){
   const hr=new Date().getHours(); S.life.h=S.life.h||{}; S.life.h[hr]=(S.life.h[hr]||0)+done;
   let record=null;
   if(completed){
-    /* cofre: siempre en la primera ronda del día, y luego más o menos una de cada tres */
     if(run.mode==='daily'){ S.day.sess++; td().r++; life('sessions'); }
-    if(done>=8&&!run.timed&&(S.day.chest+(S.pend||0)===0||Math.random()<0.35)) S.pend=Math.min(3,(S.pend||0)+1);
-    if(run.mode==='chat'&&run.bad===0&&done>=5) life('chatP');
     if(run.mode==='blitz'||run.mode==='dehet'){
       if(run.ok>(S.best[run.mode]||0)){ S.best[run.mode]=run.ok; record=run.ok; }
-      if(run.mode==='blitz') ev({t:'blitz',v:run.ok});
     }
+    /* la prueba de la semana: solo cuenta la primera */
+    if(run.test){ const ws=weekStart(); S.tests=S.tests||{}; if(!S.tests[ws]) S.tests[ws]={s:run.ok,n:done,d:T()}; }
     ev({t:'session',mode:run.mode,acc:done?run.ok/done:0,n:done});
   }
   save(true); checkAch(true);
+  if(typeof queueSync==='function') queueSync(true);
   showEnd(run,{completed,done,secs,record});
 }
 function showEnd(run,info){
@@ -697,19 +759,14 @@ function showEnd(run,info){
   if(run.maxCombo>=3) chip('Mejor combo ×'+run.maxCombo);
   if(run.news) chip(run.news+(run.news===1?' palabra nueva':' palabras nuevas'));
   if(run.knew) chip('Ya sabías '+run.knew+(run.knew===1?' palabra':' palabras'));
-  if(run.crits) chip(run.crits+(run.crits===1?' golpe crítico':' golpes críticos'),'gold');
-  if(run.coins) chip('+'+run.coins+' stroopwafels','coin');
   if(info.record) chip('Nuevo récord: '+info.record,'gold'); else if(S.best[run.mode]) chip('Tu récord: '+S.best[run.mode]);
-  if(run.goal) chip('Racha: '+S.streak.n+(S.streak.n===1?' día':' días'),'gold');
+  if(run.goal) chip('Mínimo de hoy cumplido · racha de '+S.streak.n+(S.streak.n===1?' día':' días'),'gold');
   if(run.levelUp!=null) chip('Nivel nuevo: '+LEVELS[run.levelUp][1],'gold');
   box.appendChild(chips);
-  /* recompensas pendientes: se abren solas, una detrás de otra */
-  const queue=[];
-  if(S.pend>0) queue.push(cb=>showChest('session','Cofre de la ronda',cb));
-  if(S.mis.chest) queue.push(cb=>{ S.mis.chest=false; save(); showChest('missions','Cofre de las tres misiones',cb); });
-  if(S.day.done&&!S.day.wheel) queue.push(cb=>showWheel(cb));
-  const runQ=i=>{ if(i>=queue.length){ hud(); return; } setTimeout(()=>{ if(!$('end').hidden) queue[i](()=>runQ(i+1)); },i?350:900); };
-  runQ(0);
+  if(run.test&&info.completed) box.appendChild(H('p.endnote',{text:'Prueba de la semana: '+run.ok+' de '+info.done+'. La nota queda en tu perfil y en la liga.'}));
+  /* cómo vas en la liga */
+  if(typeof leagueLine==='function'){ const ll=leagueLine(); if(ll) box.appendChild(H('p.endnote.liga',{text:ll})); }
+  if(!S.day.done&&info.completed){ const left=goalXp()-S.day.xp; if(left>0) box.appendChild(H('p.endnote',{text:'Te faltan '+left+' puntos para el mínimo de hoy.'})); }
   if(run.newWords.length){
     box.appendChild(H('h2.endh',{text:run.newWords.length===1?'La palabra nueva de esta ronda':'Las '+run.newWords.length+' palabras nuevas de esta ronda'}));
     const ns=H('div.misses');
@@ -723,7 +780,7 @@ function showEnd(run,info){
     box.appendChild(ms);
   }
   box.appendChild(H('div.endbtns',null,
-    H('button.btn.solid.big',{type:'button',text:'Otra ronda',onclick:()=>{ $('end').hidden=true; play(run.mode,run.arg); }}),
+    run.test?null:H('button.btn.solid.big',{type:'button',text:'Otra ronda',onclick:()=>{ $('end').hidden=true; play(run.mode,run.arg); }}),
     H('button.btn.big',{type:'button',text:'Volver al inicio',onclick:()=>{ leavePlay(); showTab('home'); }})));
   e.appendChild(box);
 }

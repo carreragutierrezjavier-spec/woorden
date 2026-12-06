@@ -1,5 +1,18 @@
 # Woorden
 
+## Versión 6 (diciembre de 2026)
+
+- **Perfiles y liga**: cada jugador entra con nombre y código. El progreso se guarda en el móvil y en la nube
+  (Supabase, tabla `woorden_players`, solo accesible por tres funciones: `woorden_join`, `woorden_save`, `woorden_league`).
+  La liga es semanal (lunes a domingo) y se calcula con los puntos de cada día. `js/net.js`.
+- **Dominada** = repasos ya espaciados y, en palabras, escrita bien tres días distintos (`it.tw`).
+- **Más escribir**: una palabra nueva se elige una vez y después se escribe; los huecos de gramática se escriben cuando
+  la regla ya sale (7 de cada 10); frases completas (`write`) y prueba semanal (`test`).
+- **La corrección no salta sola**, salvo al escribir bien algo que no trae regla, y en el Blitz.
+- **Apuntes** (`js/notes.js`): una ficha por regla con ejemplos, tabla de verbos, expresiones y diccionario.
+- Fuera: cofres, ruleta, tienda, azulejos y misiones.
+
+
 Neerlandés para hispanohablantes. App web instalable (funciona sin conexión).
 
 **Abrirla:** https://carreragutierrezjavier-spec.github.io/woorden/
