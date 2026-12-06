@@ -6,8 +6,9 @@
   (Supabase, tabla `woorden_players`, solo accesible por tres funciones: `woorden_join`, `woorden_save`, `woorden_league`).
   La liga es semanal (lunes a domingo) y se calcula con los puntos de cada día. `js/net.js`.
 - **Dominada** = repasos ya espaciados y, en palabras, escrita bien tres días distintos (`it.tw`).
-- **Más escribir**: una palabra nueva se elige una vez y después se escribe; los huecos de gramática se escriben cuando
-  la regla ya sale (7 de cada 10); frases completas (`write`) y prueba semanal (`test`).
+- **Más escribir**: una palabra nueva se presenta y después siempre se escribe; los huecos de gramática se escriben
+  (salvo regla nueva o muchos fallos) y una regla solo se domina con respuestas escritas; frases completas (`write`)
+  y prueba semanal (`test`). Sin la historia por capítulos.
 - **La corrección no salta sola**, salvo al escribir bien algo que no trae regla, y en el Blitz.
 - **Apuntes** (`js/notes.js`): una ficha por regla con ejemplos, tabla de verbos, expresiones y diccionario.
 - Fuera: cofres, ruleta, tienda, azulejos y misiones.

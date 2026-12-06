@@ -43,8 +43,6 @@ function award(n){
     S.streak.n=(S.streak.last===t-1)?S.streak.n+1:(S.streak.last===t?S.streak.n:1);
     S.streak.last=t; S.life.maxStreak=Math.max(S.life.maxStreak||0,S.streak.n);
     toast('Mínimo de hoy cumplido · racha de '+S.streak.n+(S.streak.n===1?' día':' días'),'gold');
-    /* cada día que cumples el mínimo se abre un capítulo nuevo de la historia */
-    if(STORY.length&&S.story.lu!==t&&S.story.u<STORY.length&&S.story.done[STORY[S.story.u-1].id]){ S.story.u++; S.story.lu=t; toast('Capítulo nuevo de la historia: '+STORY[S.story.u-1].t,'gold'); }
     if(R) R.goal=true;
   }
   save(); hud(); fly('+'+n);
@@ -140,8 +138,6 @@ const ACH=[
  {id:'g5',n:'Gramático',d:'5 destrezas de gramática dominadas',c:150,t:5,v:()=>skillsDone()},
  {id:'g15',n:'Taalunie',d:'15 destrezas de gramática dominadas',c:500,t:15,v:()=>skillsDone()},
  {id:'gop',n:'Op en top',d:'Dominar la preposición op',c:120,t:1,v:()=>skillState('prep:op').done?1:0},
- {id:'st7',n:'Lector',d:'7 capítulos de la historia',c:80,t:7,v:()=>Object.keys(S.story.done).length},
- {id:'stAll',n:'Fin de temporada',d:'Toda la primera temporada',c:300,t:Math.max(1,STORY.length),v:()=>Object.keys(S.story.done).length},
  {id:'lvl5',n:'Buurman',d:'Llegar al nivel 5',c:100,t:5,v:()=>levelOf(S.xp)+1},
  {id:'lvl10',n:'Kaaskop',d:'Llegar al nivel 10',c:400,t:10,v:()=>levelOf(S.xp)+1},
  {id:'lvl15',n:'Koning van de polder',d:'Llegar al nivel máximo',c:1500,t:15,v:()=>levelOf(S.xp)+1},

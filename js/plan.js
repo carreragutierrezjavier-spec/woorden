@@ -12,12 +12,12 @@ const practiceN=()=>S.opt.size==='short'?10:S.opt.size==='long'?16:12;
 /* ---------- pasos ---------- */
 /* modo de las palabras: 'type' = presentar y luego escribir (por defecto) · 'mix' = elegir al principio, escribir después · 'mc' = solo elegir */
 const wmode=()=>S.opt.wmode||'type';
-/* una palabra nueva se elige entre cuatro la primera vez; desde entonces se escribe (a veces, al dictado) */
+/* las palabras se escriben siempre (a veces, al dictado). Las nuevas se presentan antes: ver insertNew */
 function wordStep(w,force){
   const it=S.it[w.k], r=it?(it.r||0):0, st=stage(w.k); let t;
   if(force) t=force;
-  else if(!it) t='mc-es';                                  /* solo la primera vez se elige; después, siempre se escribe */
   else if(isPhrase(w.nl)) t='tiles';
+  else if(it&&it.lr===0&&((it.fd===T()&&(it.ft||0)>=2)||(it.w||0)>=4)) t='mc-es';   /* solo si la estás fallando mucho se elige entre cuatro */
   else if(st>=3&&voice&&Math.random()<0.2) t='ear';
   else t='type';
   return {t,w,key:w.k,cat:'w:'+w.th,nw:!it,fresh:!it};
@@ -94,18 +94,16 @@ function newWordsFrom(pool,n){
   }
   return out;
 }
-/* las palabras nuevas, repartidas por la ronda: primero se eligen entre cuatro (esa vez no cuenta como fallo) */
+/* las palabras nuevas, repartidas por la ronda: primero se presentan y unos pasos después se escriben */
 function insertNew(steps,news,start){
-  const head=steps.slice(0,start||0), rest=steps.slice(start||0), pr=news.map(w=>Object.assign(wordStep(w),{opt:0})), out=[];
+  const head=steps.slice(0,start||0), rest=steps.slice(start||0), pr=news.filter(w=>!S.it[w.k]).map(introStep), out=[];
   while(rest.length||pr.length){
     const takeNew=pr.length&&(!rest.length||Math.random()<pr.length/(pr.length+rest.length));
     out.push(takeNew?pr.shift():rest.shift());
   }
   const res=head.concat(out);
-  /* y unos pasos después de elegirla, la escribes tú */
   news.forEach(w=>{
-    if(S.it[w.k]) return;
-    const i=res.findIndex(s=>s.w===w);
+    const i=res.findIndex(s=>s.t==='intro'&&s.w===w); if(i<0) return;
     res.splice(Math.min(res.length,i+3+rnd(0,2)),0,{t:isPhrase(w.nl)?'tiles':'type',w,key:w.k,cat:'w:'+w.th,fresh:true,opt:0});
   });
   return res;
@@ -339,7 +337,13 @@ function otherSteps(n){
     num:()=>numStep(),
     pair:()=>pairStep(pickBank(PAIRS,p=>'m:'+p[0]+'/'+p[1],1)[0])
   };
+  make.ear=()=>{ const ws=ALLW.filter(w=>seen(w.k)&&!isPhrase(w.nl)&&avail(w.k)); return ws.length?wordStep(pick(ws),'ear'):null; };
   const out=[], used={};
+  /* primero, lo de oído: tres por ronda si hay voz */
+  if(hasVoice){
+    const lk=shuffle(['hear','hearTiles','ear','num','pair','hear']);
+    for(const k of lk){ if(out.length>=Math.min(3,n)) break; const s=make[k](); if(s&&!out.some(o=>o.key&&o.key===s.key)){ out.push(s); used[k]=(used[k]||0)+1; } }
+  }
   for(let guard=0;out.length<n&&guard<40;guard++){
     const ks=kinds.filter(k=>k[1]>0&&!(used[k[0]]>=(n>4?2:1)));
     if(!ks.length) break;
@@ -363,7 +367,7 @@ function planRound(){
   let nRev=Math.min(due.length,Math.round((due.length>45?12:due.length>25?10:due.length>10?8:6)*sc));
   if(nRev<2&&unseen>nNew) nNew=Math.min(unseen,nNew+1);
   const nGram=Math.max(2,Math.round(4*sc));
-  const nOther=Math.max(1,N-(nNew*2+nRev+nGram));
+  const nOther=Math.max(voice?3:1,N-(nNew*2+nRev+nGram));
   const skills=pickSkills(nGram>=4?2:(Math.random()<0.5?2:1));
   return NEXT={t:T(),at:Date.now(),N,nNew,nRev,nGram,nOther,skills,due:due.length,news:newWordsFrom(ALLW,nNew),revs:due.slice(0,nRev)};
 }
@@ -408,8 +412,7 @@ function randomSteps(){
   const rest=shuffle(ALLW.filter(w=>seen(w.k)&&!isDue(w.k)&&avail(w.k))).slice(0,N-probe.length-due.length);
   /* si no hay bastantes repasos, se completa con más palabras de prueba */
   if(probe.length+due.length+rest.length<N) probe.push(...newWordsFrom(ALLW.filter(w=>w.g!=='expr'&&!probe.includes(w)),N-probe.length-due.length-rest.length));
-  const steps=[...probe.map(w=>Object.assign(wordStep(w),{opt:0})),...due.map(dueStep),...rest.map(w=>fillStep(wordStep(w)))];
-  return addMatch(shuffle(steps));
+  return addMatch(insertNew(shuffle([...due.map(dueStep),...rest.map(w=>fillStep(wordStep(w)))]),probe,0));
 }
 /* la prueba de la semana: 20 preguntas de lo que ya has visto, todo escrito; sin repetir fallos */
 function testSteps(){

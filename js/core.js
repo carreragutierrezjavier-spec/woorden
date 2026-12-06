@@ -60,6 +60,11 @@ function fill(s){
     if(!(s.xp>0)) s.pins=[];
     for(const k in s.it){ const it=s.it[k]; if(k.slice(0,2)!=='w:'||it.tw!=null) continue; it.tw=0; if((it.iv||0)>=14) it.d=Math.min(it.d||t,t+hash(k)%12); }
   }
+  /* 6.1: una regla solo se domina con respuestas escritas. Los aciertos de antes (eligiendo) pasan a contar como «elegidos» */
+  if(!s.v61){
+    s.v61=1;
+    for(const id in s.sk){ if(id.slice(0,4)==='puz:'||id==='v4'||id==='dehet'||id==='fw') continue; const k=s.sk[id]; if(k&&k.h) k.h=k.h.replace(/1/g,'c'); }
+  }
   if(!s.vfix){ s.vfix=1; if(!s.opt.rate||Math.abs(s.opt.rate-0.9)<0.01) s.opt.rate=0.8; else if(Math.abs(s.opt.rate-0.75)<0.01) s.opt.rate=0.65; else if(Math.abs(s.opt.rate-1.05)<0.01) s.opt.rate=0.95; }
   return s;
 }
@@ -204,15 +209,17 @@ function markShown(k){ if(!k) return; const x=td(); x.k[k]=(x.k[k]||0)+1; }
 const retryToday=k=>{ const it=S.it[k]; return !!it&&it.lr===0&&it.ls===T()&&it.d<=T()&&shownToday(k)<3; };
 
 /* ---------- destrezas de gramática: últimas respuestas de cada una ---------- */
-function skillHit(id,good){
+/* historial: 1 = bien escribiendo, c = bien eligiendo entre opciones, 0 = mal.
+   Para dominar una regla hacen falta 18 respuestas escritas bien entre las últimas 20: eligiendo se puede acertar de chiripa */
+function skillHit(id,good,choice){
   if(!id) return;
   const s=S.sk[id]||(S.sk[id]={h:'',n:0,ls:0});
-  s.h=(s.h+(good?'1':'0')).slice(-30); s.n++; s.ls=T();
+  s.h=(s.h+(good?(choice?'c':'1'):'0')).slice(-30); s.n++; s.ls=T();
 }
 function skillState(id){
   const s=S.sk[id]; if(!s||!s.n) return {n:0,acc:0,done:false,ls:0,label:'Sin empezar'};
-  const h=s.h.slice(-20), acc=h.split('').filter(c=>c==='1').length/h.length;
-  const done=s.n>=20&&acc>=0.9;
+  const h=s.h.slice(-20), acc=h.split('').filter(c=>c!=='0').length/h.length;
+  const done=s.n>=20&&h.length>=20&&h.split('').filter(c=>c==='1').length>=18;
   return {n:s.n,acc,done,ls:s.ls,label:done?'Dominada':(s.n<5?s.n+(s.n===1?' respuesta':' respuestas'):Math.round(acc*100)+' % de acierto')};
 }
 
@@ -222,8 +229,8 @@ const LEVELS=[[0,'Toerist'],[300,'Nieuwkomer'],[800,'Fietser'],[1600,'Kaasliefhe
   [50000,'Molenaar'],[70000,'Dijkgraaf'],[95000,'Burgemeester'],[130000,'Koning van de polder']];
 function levelOf(xp){ let i=0; for(let k=0;k<LEVELS.length;k++) if(xp>=LEVELS[k][0]) i=k; return i; }
 /* objetivo del día: unas tres rondas del día (15–20 minutos) */
-const GOALS={short:400,normal:550,long:800};
-const goalXp=()=>GOALS[S.opt.size]||550;
+const GOALS={short:350,normal:500,long:750};
+const goalXp=()=>GOALS[S.opt.size]||500;
 /* semanas (de lunes a domingo), para la liga */
 const weekStart=t=>{ t=t==null?T():t; return t-((dayDate(t).getUTCDay()+6)%7); };
 function weekXp(ws){ let x=0; for(let d=ws;d<ws+7;d++) x+=(S.log[d]||{}).x||0; return x; }

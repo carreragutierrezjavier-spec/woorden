@@ -81,7 +81,7 @@ const areaOf=s=>s.hear?'l':(s.t==='tiles'&&!s.p?'v':(AREA[s.t]||'v'));
 function answer(o){
   const s=R.cur; R.answered=true;
   stat(o.cat,o.good);
-  if(s.skid) skillHit(s.skid,o.good);
+  if(s.skid) skillHit(s.skid,o.good,!!o.choice);
   const L=logDay(); if(o.good) L.o++; else L.b++;
   L.a=L.a||{}; const ar=areaOf(s); L.a[ar]=(L.a[ar]||0)+1;
   let wasNew=false, knew=false, fresh=false;
@@ -111,7 +111,7 @@ function answer(o){
     if(o.partial){ award(o.partial); $('pXp').textContent='+'+R.xp+' XP'; }
     if(o.miss&&!fresh&&!R.misses.some(m=>m[0]===o.miss[0])) R.misses.push(o.miss);
     /* lo fallado vuelve unos pasos después, hasta dos veces en la misma ronda */
-    if(!R.timed&&!R.test&&(s.rq||0)<2){ R.steps.splice(Math.min(R.steps.length,R.i+rnd(3,5)),0,Object.assign({},s,{re:true,rq:(s.rq||0)+1,probe:false,np:false,opt:0})); trimRound(); }
+    if(!R.timed&&!R.test&&(s.rq||0)<2){ R.steps.splice(Math.min(R.steps.length,R.i+rnd(3,5)),0,Object.assign({},s,{re:true,rq:(s.rq||0)+1,probe:false,np:false,opt:0},(s.w&&(s.t==='type'||s.t==='ear')&&(s.rq||0)>=1)?{t:'mc-es'}:null)); trimRound(); }
     save();
   }
 }
@@ -377,7 +377,7 @@ RENDER.vq=function(s,st){
   const opts=aux?['hebben','zijn','los dos']:shuffle([right,...partDistractors(v)]);
   const box=optionList(st,opts,o=>o,o=>o===right,(o,good)=>{
     card.classList.add(good?'flash-ok':'flash-bad');
-    answer({good,xp:6,key:s.key,cat:s.cat,miss:[first(v[0])+' · '+perfLine(v),v[1]],type:'gap'});
+    answer({good,xp:6,key:s.key,cat:s.cat,miss:[first(v[0])+' · '+perfLine(v),v[1]],type:'gap',choice:!aux});
     autoSay(perfLine(v).replace(' / ben',''),0.9);
     after(good,{kind:good?'ok':'bad',title:good?'Correcto':'Era «'+right+'»',sol:perfLine(v),speak:perfLine(v).replace(' / ben',''),
       note:good?'':(aux?'':'Pasado: '+first(v[2])+' · '+first(v[3])),rule:good?'':(aux?auxTip(v):''),ruleT:'hebben o zijn: ',auto:good?1300:false});
@@ -417,11 +417,13 @@ RENDER.gap=function(s,st){
   if(hasBlank){ const parts=g.q.split('___'); blankEl=H('span.blank',{text:'  '}); prompt.append(parts[0],blankEl,parts[1]); }
   else prompt.textContent=g.q;
   const isPrep=sk.grp==='prep', pa=String(g.a).toLowerCase();
+  /* se escribe siempre que se pueda. Se elige entre opciones solo si la regla es nueva para ti (las tres primeras),
+     si la estás fallando mucho, o al repetir un fallo */
+  const typable=hasBlank&&g.a.length<=24&&!/[→:]/.test(g.q);
   if(s.wr==null){
-    /* en preposiciones cuenta el conjunto: si en general ya te salen, se escriben */
     let st0=skillState(g.sk);
-    if(isPrep){ let n=0, ok=0; SKEYS.forEach(id=>{ if(id.slice(0,5)==='prep:'){ const x=skillState(id); n+=x.n; ok+=x.acc*Math.min(20,x.n); } }); const den=SKEYS.reduce((a,id)=>a+(id.slice(0,5)==='prep:'?Math.min(20,skillState(id).n):0),0); st0={n,acc:den?ok/den:0}; }
-    s.wr=!R.timed&&!s.re&&hasBlank&&g.a.length<=24&&!/[→:]/.test(g.q)&&st0.n>=8&&st0.acc>=0.7&&Math.random()<0.6;
+    if(isPrep){ let n=0, ok=0, den=0; SKEYS.forEach(id=>{ if(id.slice(0,5)==='prep:'){ const x=skillState(id), m=Math.min(20,x.n); n+=x.n; ok+=x.acc*m; den+=m; } }); st0={n,acc:den?ok/den:0}; }
+    s.wr=typable&&!R.timed&&!s.re&&st0.n>=3&&!(st0.acc<0.5);
   }
   const card=qCard((isPrep?'Preposiciones':sk.n)+(s.wr?' · escríbelo':''),prompt,g.es); st.appendChild(card);
   const full=hasBlank?g.q.replace('___',g.a):g.a;
@@ -430,7 +432,7 @@ RENDER.gap=function(s,st){
   const finish=(good,given,near,note0)=>{
     if(blankEl){ blankEl.textContent=g.a; blankEl.classList.add('ok'); }
     card.classList.add(good?'flash-ok':'flash-bad');
-    answer({good,near,xp:s.wr?12:8,key:s.key,cat:s.cat,miss:[full,g.es],type:'gap'});
+    answer({good,near,xp:s.wr?12:8,key:s.key,cat:s.cat,miss:[full,g.es],type:'gap',choice:!s.wr&&typable});
     if(!R.timed) autoSay(spoken,0.9);
     /* siempre, acierto o fallo: la pista de esta frase y la regla (en preposiciones, para qué se usa la correcta) */
     const tip=g.tip||(isPrep?'':sk.tip);
@@ -661,9 +663,9 @@ RENDER.dehet=function(s,st){
   R.key=e=>{ const k=e.key.toLowerCase(); if(k==='d'||k==='arrowleft'){ e.preventDefault(); choose('de',g.children[0]); } if(k==='h'||k==='arrowright'){ e.preventDefault(); choose('het',g.children[1]); } };
 };
 
-/* palabra nueva: se presenta (con audio y un ejemplo) y, en el modo escribir, se copia una vez */
+/* palabra nueva: primero se presenta (qué significa, cómo suena y un ejemplo); unos pasos después se escribe */
 RENDER.intro=function(s,st){
-  const w=s.w, ex=exampleFor(w), copy=wmode()==='type'&&!isPhrase(w.nl);
+  const w=s.w, ex=exampleFor(w), copy=false;
   const card=H('div.qcard.intro',null,
     H('span.qlabel',{text:'Palabra nueva · '+THEMES[w.th].n}),
     H('p.qprompt',null,nlNode(w.nl)),
