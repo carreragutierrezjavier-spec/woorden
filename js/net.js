@@ -36,6 +36,11 @@ async function unpack(st){
   return JSON.parse(await new Response(ds).text());
 }
 
+/* el nivel de cada cosa, para la liga */
+function myLevels(){
+  const o={}; ['w','v','x','c','e','u'].forEach(t=>{ const i=levelInfo(t); o[t]={l:i.l,m:i.m,n:i.n}; });
+  o.g={b:gramBlock(),p:lessonsPassed()}; return o;
+}
 /* lo que ven los demás en la liga: solo números */
 function mySummary(){
   const t=T(), ws=weekStart(t), ok=S.life.ok||0, bad=S.life.bad||0, tot=ok+bad;
@@ -46,7 +51,7 @@ function mySummary(){
     wk:{s:ws,xp:weekXp(ws)},pw:{s:ws-7,xp:weekXp(ws-7)},
     seen:learned(ALLW),mast:mastered(ALLW),rules:lessonsPassed(),vb:mastered(VERBS,v=>'v:'+v[0]),
     acc:tot?Math.round(ok/tot*100):null,blitz:S.best.blitz||0,secs:S.life.secs||0,n14,
-    test:tk?{w:tk,s:S.tests[tk].s,n:S.tests[tk].n}:null};
+    test:tk?{w:tk,s:S.tests[tk].s,n:S.tests[tk].n}:null,lv:myLevels()};
 }
 
 /* ---------- liga ---------- */
@@ -101,7 +106,7 @@ async function doSync(){
 /* las frases sacadas de los textos de Javier solo le salen a él */
 const ownFix=()=>{ if(S.me&&/^javier\b/i.test(S.me.name)) S.own=true; };
 function adopt(remote,me){
-  S=fill(remote); S.me=me; S.welcomed=true; S.seen6=true; S.seen7=true; ownFix(); save(true);
+  S=fill(remote); S.me=me; S.welcomed=true; S.seen6=true; S.seen7=true; S.seen71=true; ownFix(); save(true);
   loadCustom(); applySkin(); ensureDay(); dayCheck(); personalize();
 }
 /* al abrir la app con perfil: si en la nube hay más progreso (jugaste en otro dispositivo), se trae; si no, se sube */

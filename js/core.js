@@ -164,10 +164,11 @@ const ivStage=iv=>iv<=0?1:iv<3?2:iv<7?3:iv<14?4:iv<30?5:iv<60?6:iv<120?7:iv<240?
 const stage=k=>{ const it=S.it[k]; return it?(it.r||it.iv>0?ivStage(it.iv||0):0):0; };
 const seen=k=>!!S.it[k];
 const isDue=k=>{ const it=S.it[k]; return !!it&&it.d<=T(); };
-/* dominada: escrita bien tres días distintos. Vale para todo: palabras, verbos, países, expresiones. Elegir entre opciones no cuenta */
-const NEED_TW=3;
+/* dominada: escrita bien en tres días distintos, o en cinco rondas distintas (aunque sean del mismo día).
+   Vale para todo: palabras, verbos, países, expresiones y gramática. Elegir entre opciones no cuenta */
+const NEED_TW=3, NEED_TS=5;
 const needsTyping=k=>true;
-const isMastered=k=>{ const it=S.it[k]; return !!it&&(it.tw||0)>=NEED_TW; };
+const isMastered=k=>{ const it=S.it[k]; return !!it&&((it.tw||0)>=NEED_TW||(it.ts||0)>=NEED_TS); };
 /* expresiones y palabras útiles: se preguntan casi siempre con opciones o de oído, así que se espacian algo más sin escribirlas */
 const isLight=k=>{ const w=KW[k]; return !!w&&(w.g==='expr'||w.g==='util'); };
 const mastered=(list,keyFn)=>list.filter(x=>isMastered(keyFn?keyFn(x):x.k)).length;
@@ -197,12 +198,13 @@ function mark(k,good,opt){
   if(it.ef==null){ it.ef=2.5; it.iv=it.iv||0; }
   const due=it.d<=t, lv=isW?wlevel(k):0;
   it.ls=t; it.lr=good?1:0;
+  if(opt.prac) it.pr=1;                                      /* aprendida en Practicar: entra en los repasos del día */
   if(!good&&isNew&&opt.first){                               /* no la conocía: empieza a aprenderla, sin contarla como fallo */
     it.iv=0; it.d=t; it.ft=0; it.fd=t; it.l=0; save(); return true;
   }
   if(good){
     it.r++; it.fc=0;
-    if(opt.typed){ if(it.td!==t){ it.tw=(it.tw||0)+1; it.td=t; } if(isW) it.l=2; }
+    if(opt.typed){ if(it.td!==t){ it.tw=(it.tw||0)+1; it.td=t; } if(opt.run&&it.tr!==opt.run){ it.ts=(it.ts||0)+1; it.tr=opt.run; } if(isW) it.l=2; }
     else if(isW) it.l=Math.min(2,lv+1);
     if(opt.known) it.iv=Math.max(it.iv,3);                  /* la sabía sin haberla visto nunca */
     else if(it.iv<=0) it.iv=1;                               /* aprendiéndola: vuelve mañana */
@@ -213,7 +215,7 @@ function mark(k,good,opt){
     }
     else{ save(); return isNew; }                            /* repasada antes de tiempo: no cambia nada */
     /* hasta dominarla, los repasos van seguidos: al día siguiente, a los dos días y a los cuatro; después ya se espacian */
-    if((it.tw||0)<NEED_TW) it.iv=Math.min(it.iv,[1,2,4][it.tw||0]||4);
+    if(!isMastered(k)) it.iv=Math.min(it.iv,[1,2,4][it.tw||0]||4);
     /* mientras solo se elige, no se espacia: mañana, y a los tres días ya toca escribirla */
     if(isW&&!opt.typed) it.iv=Math.min(it.iv,it.l>=2?(isLight(k)?6:3):1);
     it.d=t+it.iv;
@@ -277,25 +279,35 @@ function dayCheck(){
 /* ---------- lecciones de gramática ---------- */
 /* de cada lección se guarda: h (últimas respuestas), n, ok (día en que se aprobó), tw (días distintos con acierto escrito),
    iv y d (repaso espaciado de las aprobadas), fc (fallos seguidos) */
-function gl(id){ S.gl=S.gl||{}; return S.gl[id]||(S.gl[id]={h:'',n:0,ok:0,tw:0,td:0,iv:0,d:0,fc:0,ls:0}); }
-const glPeek=id=>(S.gl||{})[id]||{h:'',n:0,ok:0,tw:0,td:0,iv:0,d:0,fc:0,ls:0};
+/* de cada lección se guarda además: tc (respuestas escritas bien) y ts (rondas distintas con una escrita bien) */
+const GL0={h:'',n:0,ok:0,tw:0,td:0,ts:0,tr:0,tc:0,iv:0,d:0,fc:0,ls:0};
+function gl(id){ S.gl=S.gl||{}; return S.gl[id]||(S.gl[id]=Object.assign({},GL0)); }
+const glPeek=id=>(S.gl||{})[id]||GL0;
 const lesPassed=id=>!!glPeek(id).ok;
-const lesDone=id=>(glPeek(id).tw||0)>=NEED_TW;
+const lesDone=id=>{ const g=glPeek(id); return (g.tw||0)>=NEED_TW||(g.ts||0)>=NEED_TS; };
 const lesAcc=id=>{ const h=glPeek(id).h.slice(-10); return h?h.split('').filter(c=>c==='1').length/h.length:0; };
-function lesHit(id,good,typed){
+const LES_PASS=9, LES_TYPED=4;
+function lesHit(id,good,typed,run){
   const g=gl(id), t=T();
   g.h=(g.h+(good?'1':'0')).slice(-12); g.n++; g.ls=t;
-  if(good){ g.fc=0; if(typed&&g.td!==t){ g.tw=(g.tw||0)+1; g.td=t; } } else g.fc=(g.fc||0)+1;
+  if(good){ g.fc=0; if(typed){ g.tc=(g.tc||0)+1; if(g.td!==t){ g.tw=(g.tw||0)+1; g.td=t; } if(run&&g.tr!==run){ g.ts=(g.ts||0)+1; g.tr=run; } } } else g.fc=(g.fc||0)+1;
   if(!g.ok){
-    /* se aprueba con 8 de las últimas 10, o con las seis primeras seguidas */
+    /* se aprueba con 9 de las últimas 10, y con al menos 4 respuestas escritas bien */
     const h=g.h.slice(-10);
-    if((g.n>=10&&h.split('').filter(c=>c==='1').length>=8)||(g.n>=6&&g.h.slice(-6)==='111111')){ g.ok=t; g.iv=2; g.d=t+2; return 'passed'; }
+    if(g.n>=10&&h.split('').filter(c=>c==='1').length>=LES_PASS&&(g.tc||0)>=LES_TYPED){ g.ok=t; g.iv=2; g.d=t+2; return 'passed'; }
   }else if(!good){ g.iv=1; g.d=t+1; }
   else if(g.d<=t){ g.iv=Math.min(60,Math.max(2,(g.iv||1)*2)); g.d=t+g.iv; }
   return '';
 }
-const curLesson=()=>LKEYS.find(id=>!lesPassed(id))||null;
+/* bloques de gramática: A1, A2, B1 y B1+. El siguiente se abre al aprobar todas las lecciones y el examen del bloque */
+const GBLOCKS=['A1','A2','B1','B1+'];
+const blockIds=b=>LKEYS.filter(id=>LES[id].bl===b);
+const examPassed=b=>!!(S.gx||{})[b];
+const blockReady=b=>blockIds(b).every(lesPassed);
+const gramBlock=()=>GBLOCKS.find(b=>!examPassed(b))||null;
+function curLesson(){ const b=gramBlock(); return (b?blockIds(b):LKEYS).find(id=>!lesPassed(id))||null; }
 const lessonsPassed=()=>LKEYS.filter(lesPassed).length;
+const lessonsDone=()=>LKEYS.filter(lesDone).length;
 /* semanas (de lunes a domingo), para la liga */
 const weekStart=t=>{ t=t==null?T():t; return t-((dayDate(t).getUTCDay()+6)%7); };
 function weekXp(ws){ let x=0; for(let d=ws;d<ws+7;d++) x+=(S.log[d]||{}).x||0; return x; }

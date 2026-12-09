@@ -1,7 +1,7 @@
 'use strict';
 /* Woorden · pantallas: Hoy, Practicar, Apuntes y Liga; y el perfil (estadísticas, logros y ajustes) */
 
-const VERSION='7.0';
+const VERSION='7.1';
 let curTab='home', sheetStack=[];
 const TABS=['home','practice','notes','league'];
 const RENDERERS=()=>({home:renderHome,practice:renderPractice,notes:renderNotes,league:renderLeague});
@@ -49,12 +49,9 @@ function rowItem(title,sub,pctDone,pctSeen,onGo,extra,cls){
 
 /* ======================= HOY ======================= */
 function greeting(){ const h=new Date().getHours(); return h<6?'Goedenacht':h<12?'Goedemorgen':h<18?'Goedemiddag':'Goedenavond'; }
-/* por dónde vas en el vocabulario: el nivel de la próxima palabra nueva */
-function wordLevel(){
-  const nx=WSEQ.find(w=>!seen(w.k)), lv=nx?nx.lv:9, ws=WSEQ.filter(w=>w.lv===lv);
-  return {lv,n:ws.length,seen:learned(ws),mast:mastered(ws)};
-}
-const LV_NAMES=['','Lo imprescindible','El día a día','Muy frecuentes','Frecuentes','Habituales','Para ampliar','Más concretas','Poco frecuentes','Especializadas'];
+const LV_NAMES=['','Lo imprescindible','El día a día','Muy frecuentes','Frecuentes','Para ampliar','Más concretas','Poco frecuentes','Especializadas'];
+/* las cosas que tienen niveles, en el orden en que se enseñan */
+const TRACK_ROWS=()=>['w','v'].concat(trackLevel('v')>=3||seen(wkey(XSEQ[0]))?['x']:[]).concat(['c','e','u']);
 /* quién ha cumplido hoy: una fila de caras */
 function todayStrip(){
   if(!S.me) return H('button.joincard',{type:'button',onclick:askProfile},H('b',{text:'Ponle nombre a tu perfil'}),H('span',{text:'Para guardar tu progreso y entrar en la liga con tus amigos'}));
@@ -67,6 +64,22 @@ function todayStrip(){
   box.appendChild(line);
   return box;
 }
+/* una fila de «por dónde vas»: nivel y dominadas de ese nivel */
+function trackRow(t,go){
+  const i=levelInfo(t), last=i.l===i.max&&i.m===i.n;
+  return H('button.pg',{type:'button',onclick:go},
+    H('div.pg-h',null,H('span',{text:TRACKS[t].n}),H('b',{text:'Nivel '+i.l+' de '+i.max})),
+    bar2(i.n?i.m/i.n:0,i.n?i.s/i.n:0),
+    H('small',{text:last?'Todo dominado.':i.m+' de '+i.n+' dominadas'+(t==='w'?' · '+LV_NAMES[i.l]:'')+'. Al dominarlas todas, pasas al nivel '+(i.l+1)+'.'}));
+}
+function gramRow(){
+  const b=gramBlock(), cur=curLesson(), ids=b?blockIds(b):LKEYS, ok=ids.filter(lesPassed).length;
+  const sub=!b?'Todos los bloques terminados. Siguen saliendo de repaso.':(cur?'Ahora: '+LES[cur].n:'Todas aprobadas: te falta el examen del bloque.');
+  return H('button.pg',{type:'button',onclick:()=>{ PR.tab='gram'; showTab('practice'); }},
+    H('div.pg-h',null,H('span',{text:'Gramática'}),H('b',{text:b?'Bloque '+b+' · '+ok+' de '+ids.length:'B1+ terminado'})),
+    bar(ids.length?ok/ids.length:1,'good'),H('small',{text:sub}));
+}
+const trackGo=t=>()=>{ if(t==='w'){ PR.tab='voc'; showTab('practice'); } else play({v:'verbs',x:'xverb',c:'countries',e:'expr',u:'util'}[t]); };
 function renderHome(){
   ensureDay();
   const el=$('tab-home'); el.innerHTML='';
@@ -75,6 +88,7 @@ function renderHome(){
   el.appendChild(H('p.hi',{text:greeting()+(S.me?', '+S.me.name:'')+'!'}));
   /* la ronda del día */
   const L=p.gram.main?LES[p.gram.main]:null;
+  const nv=p.verbs.nw.length+p.verbs.rv.length+(p.xv?p.xv.nw.length+p.xv.rv.length:0);
   const hero=H('section.dayc'+(done?'.done':''));
   hero.append(
     H('div.dayc-top',null,
@@ -82,12 +96,16 @@ function renderHome(){
       H('span.pips',{role:'img','aria-label':Math.min(r,ROUNDS)+' de '+ROUNDS+' rondas hechas'},[0,1].map(i=>H('i'+(i<r?'.on':''))))),
     H('p.dayc-sub',{text:done?'Racha de '+sn+(sn===1?' día':' días')+'. Cada ronda de más suma puntos para la liga.':(r?'Una ronda más y cumples el día.':'Con dos rondas al día mantienes la racha.')}),
     H('ul.dayc-list',null,
-      H('li',null,H('span',{text:'Palabras'}),H('b',{text:pl(p.news.length,'nueva','nuevas')+' y '+p.revs.length+' de repaso'})),
-      H('li',null,H('span',{text:'Tres de cada'}),H('b',{text:'verbos, países, expresiones y palabras útiles'})),
+      H('li',null,H('span',{text:'Palabras'}),H('b',{text:(p.news.length?pl(p.news.length,'nueva','nuevas')+' y ':'')+p.revs.length+' de repaso'})),
+      H('li',null,H('span',{text:'Tres de cada'}),H('b',{text:(nv?'verbos, ':'')+'países, expresiones y palabras útiles'})),
       L?H('li',null,H('span',{text:'Gramática'}),H('b',{text:L.n})):null),
     H('button.btn.solid.big.playbtn',{type:'button',text:done?'Otra ronda':'Jugar',onclick:()=>play('daily')}));
   el.appendChild(hero);
   el.appendChild(todayStrip());
+  /* examen de bloque pendiente */
+  const gb=gramBlock();
+  if(gb&&blockReady(gb)) el.appendChild(H('button.rowcard.test',{type:'button',onclick:()=>play('exam',gb)},
+    H('span.rc-t',{text:'Examen del bloque '+gb}),H('span.rc-s',{text:'Has aprobado todas sus lecciones. 20 preguntas; con '+EXAM_OK+' bien se abre el siguiente bloque.'}),H('span.rc-x',{text:'Empezar'})));
   /* los domingos: la prueba de la semana */
   if(isTestDay()&&learned(ALLW)>=10){
     const t=testDone();
@@ -97,13 +115,13 @@ function renderHome(){
   el.appendChild(H('button.rowcard',{type:'button',onclick:()=>play('blitz')},
     H('span.rc-t',{text:'Blitz 60'}),H('span.rc-s',{text:'Un minuto contra el reloj, con lo que ya has visto'}),H('span.rc-x',{text:'Récord '+(S.best.blitz||0)})));
   /* por dónde vas */
-  const wl=wordLevel(), lp=lessonsPassed(), lv=levelOf(S.xp), next=LEVELS[lv+1];
+  const lv=levelOf(S.xp), next=LEVELS[lv+1];
   const prog=H('section.prog');
-  prog.append(
-    H('h2',{text:'Por dónde vas'}),
-    H('div.pg',null,H('div.pg-h',null,H('span',{text:'Vocabulario · nivel '+wl.lv+' de 9'}),H('b',{text:wl.seen+' de '+wl.n})),bar2(wl.n?wl.mast/wl.n:0,wl.n?wl.seen/wl.n:0),H('small',{text:LV_NAMES[wl.lv]+'. Hasta acabarlo no se abre el siguiente.'})),
-    H('div.pg',null,H('div.pg-h',null,H('span',{text:'Gramática'}),H('b',{text:lp+' de '+LKEYS.length+' lecciones'})),bar(LKEYS.length?lp/LKEYS.length:0,'good'),H('small',{text:curLesson()?'Ahora: '+LES[curLesson()].n:'Todas aprobadas. Siguen saliendo de repaso.'})),
-    H('div.pg',null,H('div.pg-h',null,H('span',{text:'Nivel '+(lv+1)+' · '+LEVELS[lv][1]}),H('b',{text:fmt(S.xp)+' puntos'})),bar(next?(S.xp-LEVELS[lv][0])/(next[0]-LEVELS[lv][0]):1),H('small',{text:next?'Faltan '+fmt(next[0]-S.xp)+' para '+next[1]+'.':'Nivel máximo.'})));
+  prog.appendChild(H('h2',{text:'Por dónde vas'}));
+  prog.appendChild(H('p.prog-s',{text:'Dominada = escrita bien en 3 días distintos o en 5 rondas. Un nivel se pasa dominándolo entero.'}));
+  TRACK_ROWS().forEach(t=>prog.appendChild(trackRow(t,trackGo(t))));
+  prog.appendChild(gramRow());
+  prog.appendChild(H('div.pg',null,H('div.pg-h',null,H('span',{text:'Puntos · '+LEVELS[lv][1]}),H('b',{text:fmt(S.xp)})),bar(next?(S.xp-LEVELS[lv][0])/(next[0]-LEVELS[lv][0]):1),H('small',{text:next?'Faltan '+fmt(next[0]-S.xp)+' para '+next[1]+'.':'Nivel máximo.'})));
   el.appendChild(prog);
 }
 
@@ -112,39 +130,39 @@ const PR={tab:'voc'};
 function renderPractice(){
   const el=$('tab-practice'); el.innerHTML='';
   el.appendChild(H('h1.pagetitle',{text:'Practicar'}));
-  el.appendChild(H('p.pagesub',{text:'Para cuando quieras más, después de las rondas del día.'}));
+  el.appendChild(H('p.pagesub',{text:'Para ir más allá de las rondas del día. Lo que domines aquí cuenta en todo.'}));
   const seg=H('div.seg.wide',null,[['voc','Vocabulario'],['gram','Gramática']].map(x=>H('button'+(PR.tab===x[0]?'.on':''),{type:'button',text:x[1],onclick:()=>{ PR.tab=x[0]; renderPractice(); }})));
   el.appendChild(seg);
   if(PR.tab==='voc') practiceVocab(el); else practiceGram(el);
 }
-const seenOf=(seq,keyFn)=>learned(seq,keyFn)+' de '+seq.length+' vistas';
+const lvSub=t=>{ const i=levelInfo(t); return 'Nivel '+i.l+' · '+i.m+' de '+i.n+' dominadas'; };
+const lvPct=t=>{ const i=levelInfo(t); return i.n?i.m/i.n:0; };
 function practiceVocab(el){
   /* el tema que toca */
   const rec=recTheme();
   if(rec){
-    const ws=themeSeq(rec);
+    const l=themeLevel(rec), ws=themeSeq(rec).filter(w=>w.lv===l);
     el.appendChild(H('button.reccard',{type:'button',onclick:()=>play('theme',rec)},
-      H('span.rec-k',{text:'Te toca'}),H('span.rec-t',{text:THEMES[rec].n}),H('span.rec-s',{text:'3 palabras nuevas y 7 de repaso · '+seenOf(ws)}),H('span.rec-go',{text:'Empezar'})));
+      H('span.rec-k',{text:'Te toca'}),H('span.rec-t',{text:THEMES[rec].n+' · nivel '+l}),H('span.rec-s',{text:'3 palabras nuevas y 7 de repaso · '+mastered(ws)+' de '+ws.length+' dominadas'}),H('span.rec-go',{text:'Empezar'})));
   }
   const grid=H('div.tgrid');
-  const pct=(seq,keyFn)=>seq.length?learned(seq,keyFn)/seq.length:0;
   grid.append(
-    tile('Verbos',learned(VSEQ,vkey)+' de '+VSEQ.length+' vistos',pct(VSEQ,vkey),()=>play('verbs')),
-    tile('Países',learned(CSEQ,ckey)+' de '+CSEQ.length+' vistos',pct(CSEQ,ckey),()=>play('countries')),
-    tile('Expresiones',seenOf(ESEQ),pct(ESEQ),()=>play('expr')),
-    tile('Palabras útiles',seenOf(USEQ),pct(USEQ),()=>play('util')));
+    tile('Verbos',lvSub('v'),lvPct('v'),()=>play('verbs')),
+    tile('Países',lvSub('c'),lvPct('c'),()=>play('countries')),
+    tile('Expresiones',lvSub('e'),lvPct('e'),()=>play('expr')),
+    tile('Palabras útiles',lvSub('u'),lvPct('u'),()=>play('util')),
+    tile('Verbos con preposición',lvSub('x'),lvPct('x'),()=>play('xverb'),null,true));
   const fails=failWords();
   if(fails.length) grid.appendChild(tile('Mis fallos',pl(fails.length,'palabra que se te resiste','palabras que se te resisten'),null,()=>play('fails'),null,true));
-  if(THEMES.mias&&THEMES.mias.w.length) grid.appendChild(tile('Mis palabras',seenOf(THEMES.mias.w),pct(THEMES.mias.w),()=>play('theme','mias'),null,true));
+  if(THEMES.mias&&THEMES.mias.w.length) grid.appendChild(tile('Mis palabras',learned(THEMES.mias.w)+' de '+THEMES.mias.w.length+' vistas',null,()=>play('theme','mias'),null,true));
   el.appendChild(grid);
   el.appendChild(H('h2.sec',{text:'Por temas'}));
   themeList().forEach(t=>{
-    const n=t.ws.length, s=learned(t.ws), m=mastered(t.ws);
-    el.appendChild(rowItem(t.n,s+' de '+n+' vistas · '+m+' dominadas',m/n,s/n,()=>play('theme',t.k),t.k===rec?H('span.badge',{text:'Te toca'}):null));
+    el.appendChild(rowItem(t.n,'Nivel '+t.l+' · '+t.m+' de '+t.at+' dominadas · '+t.ws.length+' palabras en total',t.at?t.m/t.at:0,t.at?t.ws.filter(w=>w.lv===t.l&&seen(w.k)).length/t.at:0,()=>play('theme',t.k),t.k===rec?H('span.badge',{text:'Te toca'}):null));
   });
-  el.appendChild(H('p.sheetnote',{text:'Cada ronda: 3 palabras nuevas y 7 de repaso, de lo más básico a lo menos. Lo nuevo se presenta y se escribe; lo de repaso se escribe. Algo cuenta como dominado cuando lo has escrito bien tres días distintos.'}));
+  el.appendChild(H('p.sheetnote',{text:'Cada tema tiene sus niveles: cuando dominas todas las palabras de un nivel del tema, pasas al siguiente. Cada ronda, 3 nuevas y 7 de repaso.'}));
 }
-/* el camino de lecciones: en orden, de lo básico a lo difícil */
+/* el camino de lecciones, por bloques */
 function lesState(id){
   const g=glPeek(id);
   if(lesDone(id)) return {k:'done',t:'Dominada'};
@@ -152,26 +170,38 @@ function lesState(id){
   if(id===curLesson()) return {k:'cur',t:g.n?'Por aquí vas · '+Math.round(lesAcc(id)*100)+' % de acierto':'Por aquí vas'};
   return {k:'new',t:g.n?Math.round(lesAcc(id)*100)+' % de acierto':'Pendiente'};
 }
-function lessonRows(el,onOpen){
-  LKEYS.forEach((id,i)=>{
-    const L=LES[id], st=lesState(id);
-    el.appendChild(H('button.lesrow.'+st.k,{type:'button',onclick:()=>onOpen(id)},
-      H('span.lr-n',{text:String(i+1)}),H('span.lr-b',null,H('b',{text:L.n}),H('small',{text:st.t})),
-      st.k==='done'||st.k==='ok'?H('span.lr-ok',{text:'✓','aria-hidden':'true'}):null));
+const BLOCK_SUB={'A1':'Lo básico para hablar','A2':'Contar lo que has hecho','B1':'Explicar, opinar y unir frases','B1+':'Sonar natural'};
+function lessonRows(el,onOpen,withExam){
+  GBLOCKS.forEach(b=>{
+    const ids=blockIds(b), ok=ids.filter(lesPassed).length;
+    el.appendChild(H('div.blk-h',null,H('span.tag',{text:b}),H('b',{text:BLOCK_SUB[b]}),H('small',{text:ok+' de '+ids.length+(examPassed(b)?' · examen aprobado':'')})));
+    ids.forEach(id=>{
+      const L=LES[id], st=lesState(id);
+      el.appendChild(H('button.lesrow.'+st.k,{type:'button',onclick:()=>onOpen(id)},
+        H('span.lr-n',{text:String(LKEYS.indexOf(id)+1)}),H('span.lr-b',null,H('b',{text:L.n}),H('small',{text:st.t})),
+        st.k==='done'||st.k==='ok'?H('span.lr-ok',{text:'✓','aria-hidden':'true'}):null));
+    });
+    if(withExam){
+      const ready=blockReady(b), done=examPassed(b);
+      el.appendChild(H('button.lesrow.exam'+(done?'.ok':(ready?'.cur':'')),{type:'button',onclick:()=>play('exam',b)},
+        H('span.lr-n',{text:'★'}),H('span.lr-b',null,H('b',{text:'Examen del bloque '+b}),H('small',{text:done?'Aprobado':(ready?'Listo para hacerlo: 20 preguntas, con '+EXAM_OK+' bien lo apruebas':'Se abre al aprobar todas las lecciones del bloque')}))));
+    }
   });
 }
 function sheetLesson(b,id){
   const L=LES[id], g=glPeek(id);
-  b.appendChild(lessonCard(L,'Lección '+(LKEYS.indexOf(id)+1)+' de '+LKEYS.length));
-  b.appendChild(H('p.note-st',{text:lesDone(id)?'La tienes dominada.':(g.ok?'Aprobada. Para dominarla, respóndela bien por escrito en '+NEED_TW+' días distintos: llevas '+Math.min(NEED_TW,g.tw||0)+'.':(g.n?'Tu acierto: '+Math.round(lesAcc(id)*100)+' % en las últimas '+Math.min(10,g.n)+'. Se aprueba con 8 de 10.':'Todavía no la has practicado. Se aprueba con 8 de 10.'))}));
+  b.appendChild(lessonCard(L,'Lección '+(LKEYS.indexOf(id)+1)+' de '+LKEYS.length+' · '+L.bl,true));
+  b.appendChild(H('p.note-st',{text:lesDone(id)?'La tienes dominada.':(g.ok?'Aprobada. Para dominarla, respóndela bien por escrito en '+NEED_TW+' días distintos (o en '+NEED_TS+' rondas): llevas '+Math.min(NEED_TW,g.tw||0)+' días.':(g.n?'Tu acierto: '+Math.round(lesAcc(id)*100)+' % en las últimas '+Math.min(10,g.n)+'. Se aprueba con 9 de 10 y al menos '+LES_TYPED+' escritas bien.':'Todavía no la has practicado. Se aprueba con 9 de 10 y al menos '+LES_TYPED+' escritas bien.'))}));
   b.appendChild(H('button.btn.solid.big',{type:'button',text:'Practicar esta lección',onclick:()=>play('lesson',id)}));
 }
 function practiceGram(el){
-  const cur=curLesson();
+  const cur=curLesson(), b=gramBlock();
   if(cur) el.appendChild(H('button.reccard',{type:'button',onclick:()=>play('lesson',cur)},
-    H('span.rec-k',{text:'Te toca · lección '+(LKEYS.indexOf(cur)+1)}),H('span.rec-t',{text:LES[cur].n}),H('span.rec-s',{text:'Explicación y 10 preguntas. Con 8 bien, pasas a la siguiente.'}),H('span.rec-go',{text:'Empezar'})));
-  lessonRows(el,id=>openSheet(LES[id].n,b=>sheetLesson(b,id)));
-  el.appendChild(H('p.sheetnote',{text:'Cada lección trata una sola cosa: primero la explicación, luego preguntas con las dos formas que se confunden, después con más opciones y, al final, escritas. Las aprobadas vuelven de repaso en la ronda del día.'}));
+    H('span.rec-k',{text:'Te toca · lección '+(LKEYS.indexOf(cur)+1)+' · '+LES[cur].bl}),H('span.rec-t',{text:LES[cur].n}),H('span.rec-s',{text:'Explicación y 12 preguntas. Con 9 de 10 bien (y 4 escritas), pasas a la siguiente.'}),H('span.rec-go',{text:'Empezar'})));
+  else if(b&&blockReady(b)) el.appendChild(H('button.reccard',{type:'button',onclick:()=>play('exam',b)},
+    H('span.rec-k',{text:'Te toca'}),H('span.rec-t',{text:'Examen del bloque '+b}),H('span.rec-s',{text:'20 preguntas de todo el bloque. Con '+EXAM_OK+' bien se abre el siguiente.'}),H('span.rec-go',{text:'Empezar'})));
+  lessonRows(el,id=>openSheet(LES[id].n,x=>sheetLesson(x,id)),true);
+  el.appendChild(H('p.sheetnote',{text:'Puedes hacer cualquier lección, también las de bloques más adelante. En la ronda del día sale la siguiente que te queda del bloque en el que estás, y las aprobadas vuelven de repaso.'}));
 }
 const D={q:'',f:'all',th:'',n:80,open:null};
 function dots(k){ const s=Math.min(5,stage(k)); return H('span.dots',{title:'Nivel de repaso'},[0,1,2,3,4].map(i=>H('i'+(i<s?'.on':'')))); }
@@ -363,7 +393,7 @@ function sheetSettings(b){
   let armed=false;
   const rb=H('button.btn.sm.danger',{type:'button',text:'Borrar todo mi progreso',onclick:()=>{
     if(!armed){ armed=true; rb.textContent='¿Seguro? Toca otra vez para borrar'; setTimeout(()=>{ armed=false; rb.textContent='Borrar todo mi progreso'; },4000); return; }
-    const me=S.me; S=fill(blank()); S.welcomed=true; S.seen6=true; S.seen7=true; S.me=me; save(true); loadCustom(); applySkin(); queueSync(true); showTab('home'); toast('Progreso borrado');
+    const me=S.me; S=fill(blank()); S.welcomed=true; S.seen6=true; S.seen7=true; S.seen71=true; S.me=me; save(true); loadCustom(); applySkin(); queueSync(true); showTab('home'); toast('Progreso borrado');
   }});
   b.append(rb,H('p.setnote.ver',{text:'Woorden '+VERSION+' · '+fmt(ALLW.length)+' palabras · '+VERBS.length+' verbos · '+LKEYS.length+' lecciones de gramática'}));
 }
@@ -385,6 +415,7 @@ function renderLeague(){
   rows.forEach((r,i)=>list.appendChild(H('button.lg-row'+(r.me?'.mine':''),{type:'button',onclick:()=>openSheet(r.me?'Tus números':r.name,b=>sheetPlayer(b,r))},
     H('span.lg-pos',{text:String(i+1)}),avatar(r.name,r.today?'ok':''),
     H('span.lg-n',null,H('b',{text:r.me?r.name+' (tú)':r.name}),
+      H('small.lg-lv',{text:lvLine(r.s)}),
       H('small',{text:(r.today?'Hoy: cumplido':(r.dayR?'Hoy: '+r.dayR+' de '+ROUNDS+' rondas':'Hoy: aún no'))+(r.streak?' · racha de '+r.streak:'')}),
       H('span.lg-bar',null,H('i',{style:'width:'+(r.wk/top*100)+'%'}))),
     H('span.lg-x',null,H('b',{text:fmt(r.wk)}),H('small',{text:'puntos'})))));
@@ -397,6 +428,8 @@ function renderLeague(){
     H('button.linkbtn',{type:'button',text:'Actualizar',onclick:e=>{ e.target.textContent='Actualizando…'; doSync().then(()=>renderLeague()); }})));
   el.appendChild(H('p.sheetnote',{text:'Los puntos son los mismos que ganas jugando. La liga se pone a cero cada lunes; tus puntos totales, tu nivel y tu racha no.'}));
 }
+/* una línea con los niveles de un jugador: palabras, verbos y gramática */
+function lvLine(s){ const l=(s||{}).lv; if(!l) return ''; return [l.w?'Palabras N'+l.w.l:'',l.v?'Verbos N'+l.v.l:'',l.g?'Gramática '+(l.g.b||'✓'):''].filter(Boolean).join(' · '); }
 function agoText(ts){ const m=Math.round((Date.now()-ts)/60000); return m<1?'ahora mismo':m<60?'hace '+m+' min':m<1440?'hace '+Math.round(m/60)+' h':'hace '+Math.round(m/1440)+' días'; }
 function sheetPlayer(b,r){
   const s=r.s||{}, st=(n,l)=>H('div.stat',null,H('b',{text:n}),H('span',{text:l}));
@@ -409,6 +442,13 @@ function sheetPlayer(b,r){
     st(s.rules||0,'lecciones aprobadas'),st(s.acc==null?'—':s.acc+' %','de acierto'),
     st(s.test?s.test.s+' / '+s.test.n:'—','última prueba semanal'),st(s.blitz||0,'récord en Blitz'),
     st(s.n14||0,'palabras nuevas en 14 días'),st(timeText(s.secs||0),'jugando')));
+  if(s.lv){
+    b.appendChild(H('h2.sec',{text:'Niveles'}));
+    const tbl=H('div.lvtab');
+    [['w','Palabras'],['v','Verbos'],['c','Países'],['e','Expresiones'],['u','Palabras útiles']].forEach(([k,n])=>{ const x=s.lv[k]; if(x) tbl.appendChild(H('div.lvt-r',null,H('span',{text:n}),H('b',{text:'Nivel '+x.l}),H('small',{text:x.m+' de '+x.n+' dominadas'}))); });
+    if(s.lv.g) tbl.appendChild(H('div.lvt-r',null,H('span',{text:'Gramática'}),H('b',{text:s.lv.g.b||'Terminada'}),H('small',{text:s.lv.g.p+' lecciones aprobadas'})));
+    b.appendChild(tbl);
+  }
   if(r.me) b.appendChild(H('button.btn.big',{type:'button',text:'Ver todas mis estadísticas',onclick:()=>openSheet('Estadísticas',sheetStats)}));
 }
 /* notas de la prueba semanal: las últimas ocho */
@@ -488,21 +528,21 @@ function welcome(){
       H('li',null,H('b',{text:'Lo nuevo se presenta y lo escribes.'}),' Después te lo pregunto con opciones o de oído, y en los días siguientes, escrito.'),
       H('li',null,H('b',{text:'Dominado, de verdad.'}),' Algo cuenta como dominado cuando lo has escrito bien tres días distintos.'),
       H('li',null,H('b',{text:'Liga.'}),' Cada semana, quién hace más puntos; cada día, quién ha cumplido.')),
-    H('button.btn.solid.big',{type:'button',text:'Empezar',onclick:()=>{ S.welcomed=true; S.seen6=true; S.seen7=true; save(); closeModal(); if(!S.me) askProfile(); }}));
+    H('button.btn.solid.big',{type:'button',text:'Empezar',onclick:()=>{ S.welcomed=true; S.seen6=true; S.seen7=true; S.seen71=true; save(); closeModal(); if(!S.me) askProfile(); }}));
   openModal(box,{sticky:true});
 }
 /* novedades de la versión 7, para quien ya usaba la app */
 function whatsNew(){
   const box=H('div.welcome',null,
-    H('p.mtitle',{text:'Woorden, rehecha'}),
-    H('p.msub',{text:'Tus puntos, tu nivel y tu racha siguen igual.'}),
+    H('p.mtitle',{text:'Ahora, por niveles'}),
+    H('p.msub',{text:'Tus puntos, tu racha y lo que ya dominas siguen igual.'}),
     H('ul.wlist',null,
-      H('li',null,H('b',{text:'Dos rondas al día'}),' para mantener la racha. Siempre con la misma estructura: palabras, verbos, países, expresiones, palabras útiles y gramática.'),
-      H('li',null,H('b',{text:'De lo básico hacia arriba.'}),' Primero lo que se usa todos los días; hasta acabar un nivel no se abre el siguiente.'),
-      H('li',null,H('b',{text:'Lo nuevo se escribe al presentarlo'}),'; y si fallas un verbo o un país, lo escribes entero para seguir.'),
-      H('li',null,H('b',{text:'Gramática por lecciones:'}),' una sola cosa cada vez, explicada comparando con el español, y con el porqué de cada respuesta.'),
-      H('li',null,H('b',{text:'Dominado = escrito bien tres días distintos.'}),' Vale para todo.')),
-    H('button.btn.solid.big',{type:'button',text:'Vamos',onclick:()=>{ S.seen6=true; S.seen7=true; save(); closeModal(); if(!S.me) askProfile(); }}));
+      H('li',null,H('b',{text:'Cada cosa tiene sus niveles:'}),' palabras, verbos, países, expresiones y palabras útiles. Un nivel solo se pasa dominándolo entero, y ya no se vuelve atrás.'),
+      H('li',null,H('b',{text:'Dominada = escrita bien en 3 días distintos o en 5 rondas.'}),' Si practicas mucho un día, cuenta.'),
+      H('li',null,H('b',{text:'Lo raro, al final.'}),' Lo que viste antes y es de un nivel al que aún no has llegado espera su turno.'),
+      H('li',null,H('b',{text:'La ronda va mezclada,'}),' y lo nuevo vuelve a salir repartido por la ronda.'),
+      H('li',null,H('b',{text:'Gramática hasta B1:'}),' 56 lecciones en 4 bloques, con más teoría, preguntas más difíciles y un examen por bloque.')),
+    H('button.btn.solid.big',{type:'button',text:'Vamos',onclick:()=>{ S.seen6=true; S.seen7=true; S.seen71=true; save(); closeModal(); if(!S.me) askProfile(); }}));
   openModal(box,{sticky:true});
 }
 function init(){
@@ -515,7 +555,7 @@ function init(){
   $('sheetBack').addEventListener('click',()=>{ backSheet(); if(!sheetStack.length) refreshUI(); });
   $('quit').addEventListener('click',()=>endRun(true));
   checkAch(true); showTab('home');
-  if(!S.welcomed) welcome(); else if(!S.seen7) whatsNew(); else if(!S.me) askProfile();
+  if(!S.welcomed) welcome(); else if(!S.seen71) whatsNew(); else if(!S.me) askProfile();
   if(window.__bootOk) window.__bootOk();
   startSync();
   /* si la app se queda abierta de un día para otro, se pone al día al volver; y al salir, se guarda en el perfil */

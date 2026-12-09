@@ -27,3 +27,13 @@ function setCore(level,str){ CORE[level].push.apply(CORE[level],_exp(str)); }
 function setOrder(kind,str){ ORDER[kind].push.apply(ORDER[kind],_exp(str)); }
 /* lección de gramática: {id,n,rule,tab:[[es,nl]…],ex:[[nl,es]…],trap,opts,why,items:[[q,a,es,[mal…],porqué]…],bank} */
 function addLesson(def){ LESSONS.push(def); }
+/* niveles: lo de cada lista va al nivel que le toca; lo que no está en ninguna, al último */
+var LVL={verbs:{},xverb:{},landen:{},expr:{},util:{},word:{}}, LANDEN_X=[];
+function setLevels(kind,lists){ lists.forEach(function(str,li){ _exp(str).forEach(function(x){ if(LVL[kind][x]==null){ LVL[kind][x]=li+1; (ORDER[kind]=ORDER[kind]||[]).push(x); } }); }); }
+function setWordLevel(level,str){ _exp(str).forEach(function(x){ LVL.word[x]=level; }); }
+function addLanden(rows){ LANDEN_X.push.apply(LANDEN_X,rows); }
+/* gramática: retoques a una lección, bloques y las que se confunden */
+var LPATCH={}, LBLOCKS={}, LMIX={};
+function patchLesson(id,obj){ (LPATCH[id]=LPATCH[id]||[]).push(obj); }
+function setLessonBlocks(map){ for(var b in map) map[b].split(' ').forEach(function(id){ if(id) LBLOCKS[id]=b; }); }
+function setLessonMix(map){ for(var id in map) LMIX[id]=map[id].split(' ').filter(Boolean); }

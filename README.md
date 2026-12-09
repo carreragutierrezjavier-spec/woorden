@@ -4,6 +4,19 @@ Neerlandés para hispanohablantes. App web instalable (funciona sin conexión).
 
 **Abrirla:** https://carreragutierrezjavier-spec.github.io/woorden/
 
+## Versión 7.1 (diciembre de 2026): por niveles
+
+- **Niveles cerrados** (`TRACKS`, `trackLevel` en `js/plan.js`; listas en `js/content/zz-order.js`): palabras (8 niveles), verbos (4: los 77
+  básicos, los 88 de uso diario, y el resto en dos), verbos con preposición (2), países (3), expresiones (2) y palabras útiles (2).
+  Un nivel se pasa cuando todo él está dominado; nunca se baja. Lo dominado que se falla vuelve a salir más, sin cambiar de nivel.
+  Lo visto en versiones anteriores de niveles superiores espera su turno. El nivel de cada uno se guarda en `S.lv` y sale en la liga.
+- **Dominado = escrito bien en 3 días distintos o en 5 rondas distintas** (`NEED_TW`, `NEED_TS`, `it.ts`).
+- **Ronda del día mezclada** (`mixRound`): palabra, verbo, palabra, expresión, país…; lo nuevo vuelve a salir repartido por la ronda.
+- **Practicar**: cada tema tiene sus niveles (`S.tl`, `themeLevel`); lo aprendido ahí (`it.pr`) entra en la ronda del día aunque sea de un nivel superior.
+- **Gramática: 56 lecciones en 4 bloques** (A1, A2, B1, B1+; `js/content/zz-lessons.js`), con teoría ampliada (`les-5-more.js`) y seis tipos de
+  pregunta: elegir, escribir, ordenar, transformar, encontrar el error y traducir. Se aprueba con 9 de 10 y al menos 4 escritas; cada bloque
+  acaba con un examen de 20 preguntas (17 para aprobar, `S.gx`).
+
 ## Versión 7 (diciembre de 2026)
 
 - **La ronda del día** tiene siempre la misma estructura (`planDaily` y `dailySteps` en `js/plan.js`):

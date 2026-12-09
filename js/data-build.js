@@ -1,7 +1,7 @@
 /* Woorden · une los datos base, las ampliaciones y el contenido de js/content/, y prepara las listas que usa el juego */
 const BASE_VERBS=VERBS.length;
 VERBS.push(...VERBS_MORE, ...VERBS_ADD);
-LANDEN.push(...LANDEN_MORE);
+LANDEN.push(...LANDEN_MORE,...LANDEN_X);
 CHAT.push(...CHAT_MORE, ...CHAT_ADD);
 Object.assign(PUZ,PUZ_MORE);
 Object.entries(PUZ_ADD).forEach(([k,its])=>{ if(!PUZ[k]) PUZ[k]=[PUZ_NAMES[k]||k,[]]; PUZ[k][1].push(...its); });
@@ -260,27 +260,35 @@ const GEN={
 };
 
 /* ---------- orden por importancia ---------- */
-/* Niveles de las palabras: 1 y 2 puestos a mano (lo imprescindible y el día a día); del 3 al 9, por frecuencia de uso.
-   Dentro de un nivel, el orden es fijo: las cinco de cada ronda son del mismo tema. */
-let WSEQ=[], ESEQ=[], USEQ=[], VSEQ=[], CSEQ=[], KW={};
+/* Palabras: 8 niveles. El 1 y el 2, puestos a mano; del 3 al 8, por frecuencia de uso.
+   Verbos (4), verbos con preposición y reflexivos (2), países (3), expresiones (2) y palabras útiles (2): por listas a mano.
+   Un nivel solo se pasa cuando está dominado entero (ver trackLevel en plan.js). */
+let WSEQ=[], ESEQ=[], USEQ=[], VSEQ=[], CSEQ=[], XSEQ=[], KW={};
+const LV_MAX={w:8,v:4,x:2,c:3,e:2,u:2};
 function applyOrder(all){
-  const idx={}, thOrd={};
+  const idx={}, thOrd={}, OLD=[0,1,2,3,3,4,5,6,7,8];
   TKEYS.forEach((k,i)=>{ thOrd[k]=i; });
   KW={};
+  const vnames=new Set(VERBS.map(v=>v[0]));
   all.forEach(w=>{
     const f=w.nl.split('|')[0]; (idx[f]=idx[f]||[]).push(w); KW[w.k]=w;
     if(w.lv0==null) w.lv0=w.lv;
-    w.lv=w.mine?1:Math.min(9,w.lv0+2); w.ord=1e6+(thOrd[w.th]||0)*1000+(w.i||0);
-    if(w.th==='emails') w.lv=9;                                /* el registro formal, lo último */
+    w.lv=w.mine?1:OLD[Math.min(9,w.lv0+2)]; w.ord=1e6+(thOrd[w.th]||0)*1000+(w.i||0);
+    if(w.th==='emails') w.lv=8;                                /* el registro formal, lo último */
+    if(w.g==='expr'||w.g==='util'){ w.lv=LVL[w.g==='expr'?'expr':'util'][f]||2; }
+    if(w.g==='verb'&&!vnames.has(f)){ w.xv=true; w.lv=LVL.xverb[f]||2; }
   });
-  const put=(list,groups,level)=>list.forEach((nl,i)=>{ const w=(idx[nl]||[]).find(x=>groups.includes(x.g)); if(w){ w.lv=level; w.ord=i; } });
+  const put=(list,groups,level)=>{ const done=new Set(); list.forEach((nl,i)=>{ if(done.has(nl)) return; done.add(nl); const w=(idx[nl]||[]).find(x=>groups.includes(x.g)); if(w){ if(level) w.lv=level; w.ord=i; } }); };
   put(CORE[1],['sust','adj'],1); put(CORE[2],['sust','adj'],2);
-  put(ORDER.expr,['expr'],1); put(ORDER.util,['util'],1);
-  const seq=gs=>all.filter(w=>gs.includes(w.g)).sort((a,b)=>a.lv-b.lv||a.ord-b.ord);
-  WSEQ=seq(['sust','adj']); ESEQ=seq(['expr']); USEQ=seq(['util']);
-  const rank=(list,order,keyFn)=>{ const o={}; order.forEach((x,i)=>{ o[x]=i; }); return list.map((x,i)=>[x,o[keyFn(x)]!=null?o[keyFn(x)]:1000+i]).sort((a,b)=>a[1]-b[1]).map(x=>x[0]); };
-  VSEQ=rank(VERBS,ORDER.verbs,v=>v[0]);
-  CSEQ=rank(LANDEN,ORDER.landen,c=>c[1].split('|')[0]);
+  Object.keys(LVL.word).forEach(nl=>{ const w=(idx[nl]||[]).find(x=>x.g==='sust'||x.g==='adj'); if(w){ w.lv=LVL.word[nl]; w.ord=5e6+w.ord; } });
+  put(ORDER.expr,['expr'],0); put(ORDER.util,['util'],0); put(ORDER.xverb||[],['verb'],0);
+  const seq=f=>all.filter(f).sort((a,b)=>a.lv-b.lv||a.ord-b.ord);
+  WSEQ=seq(w=>w.g==='sust'||w.g==='adj'); ESEQ=seq(w=>w.g==='expr'); USEQ=seq(w=>w.g==='util'); XSEQ=seq(w=>w.xv);
+  const rank=(list,order,keyFn)=>{ const o={}; order.forEach((x,i)=>{ if(o[x]==null) o[x]=i; }); return list.map((x,i)=>[x,o[keyFn(x)]!=null?o[keyFn(x)]:1000+i]).sort((a,b)=>a[1]-b[1]).map(x=>x[0]); };
+  VERBS.forEach(v=>{ v.lv=LVL.verbs[v[0]]||4; });
+  LANDEN.forEach(c=>{ c.lv=LVL.landen[c[1].split('|')[0]]||3; });
+  VSEQ=rank(VERBS,ORDER.verbs,v=>v[0]).sort((a,b)=>a.lv-b.lv);
+  CSEQ=rank(LANDEN,ORDER.landen,c=>c[1].split('|')[0]).sort((a,b)=>a.lv-b.lv);
 }
 
 /* ---------- lecciones de gramática ---------- */
@@ -288,6 +296,21 @@ function applyOrder(all){
    Las opciones falsas son siempre las que se confunden con la buena, nunca palabras al azar. */
 const LES={}, LKEYS=[];
 const likeCase=(x,a)=>/^[A-ZÀ-Ý]/.test(a)?x.charAt(0).toUpperCase()+x.slice(1):x.toLowerCase();
+/* retoques: campos que se cambian, frases y ejemplos que se añaden */
+LESSONS.forEach(L=>{ (LPATCH[L.id]||[]).forEach(P=>{ Object.keys(P).forEach(k=>{
+  if(k==='items') L.items=(L.items||[]).concat(P.items);
+  else if(k==='exAdd') L.ex=(L.ex||[]).concat(P.exAdd);
+  else L[k]=P[k];
+}); }); });
+/* en el orden del camino: por bloques */
+const BL_ORD=Object.keys(LBLOCKS);
+LESSONS.sort((a,b)=>BL_ORD.indexOf(a.id)-BL_ORD.indexOf(b.id));
+/* la frase entera de una pregunta de hueco, si es una frase de verdad (para ordenarla, traducirla o buscarle el error) */
+function fullOf(q,a){
+  if(q.split('___').length!==2||/[→—=]/.test(q)) return null;
+  const f=q.replace('___',a).replace(/\s*\([^)]*\)/g,'').replace(/\s+/g,' ').trim();
+  return /[.?!]$/.test(f)&&f.split(' ').length>=3&&f.split(' ').length<=12?f:null;
+}
 LESSONS.forEach(L=>{
   const pool=[], seen_=new Set();
   const others=a=>(L.opts||[]).filter(x=>x.toLowerCase()!==a.toLowerCase()).map(x=>likeCase(x,a));
@@ -295,7 +318,7 @@ LESSONS.forEach(L=>{
     if(seen_.has(q)) return; seen_.add(q);
     if(L.conf&&L.conf[a.toLowerCase()]) o=[likeCase(L.conf[a.toLowerCase()],a)];
     o=o.filter((x,i)=>x&&x!==a&&o.indexOf(x)===i);
-    if(o.length) pool.push({q,a,es,o,why:why||'',les:L.id,k,auto:!!auto});
+    if(o.length) pool.push({q,a,es,o,why:why||'',les:L.id,k,auto:!!auto,full:es?fullOf(q,a):null});
   };
   (L.items||[]).forEach(r=>{
     let why=r[4]||''; if(why&&L.why&&L.why[why]) why=L.why[why];
@@ -312,6 +335,8 @@ LESSONS.forEach(L=>{
       add(g.q,g.a,g.es,L.opts?others(g.a):g.o.slice(),why,g.k,!!L.opts);
     });
   });
-  L.pool=pool; L.short=L.short||'';
+  L.pool=pool; L.short=L.short||''; L.bl=LBLOCKS[L.id]||'B1+'; L.mix=LMIX[L.id]||[]; L.more=L.more||[];
+  /* transformar: [enunciado, respuesta (varias con |), traducción] */
+  L.tfs=(L.tf||[]).map((r,i)=>({q:r[0],a:r[1].split('|')[0],alt:r[1].split('|'),es:r[2]||'',les:L.id,k:'L:'+L.id+':tf'+i,tf:true,why:r[3]||''}));
   LES[L.id]=L; LKEYS.push(L.id);
 });

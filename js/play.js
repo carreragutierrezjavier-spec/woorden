@@ -6,7 +6,7 @@ let R=null, TIMER=null;
 const TYPED={type:1,ear:1,tiles:1,verb:1,country:1,write:1};
 function startRun(cfg){
   stopTimer(); hush();
-  R=Object.assign({i:0,ok:0,bad:0,xp:0,coins:0,combo:0,maxCombo:0,misses:[],newWords:[],crits:0,news:0,t0:Date.now(),answered:false,key:null},cfg);
+  R=Object.assign({i:0,ok:0,bad:0,xp:0,coins:0,combo:0,maxCombo:0,misses:[],newWords:[],crits:0,news:0,t0:Date.now(),answered:false,key:null,id:Date.now()},cfg);
   $('end').hidden=true; $('play').hidden=false; document.body.classList.add('playing');
   $('pTitle').textContent=R.title; $('pXp').textContent='+0 XP';
   $('prail').classList.toggle('timer',!!R.timed);
@@ -83,7 +83,7 @@ function answer(o){
   const s=R.cur; R.answered=true;
   stat(o.cat,o.good);
   if(s.skid) skillHit(s.skid,o.good);
-  if(s.les&&lesHit(s.les,o.good,s.mode==='type')==='passed'){ (R.passed=R.passed||[]).push(s.les); toast('Lección aprobada: '+LES[s.les].n,'gold'); }
+  if(s.les&&lesHit(s.les,o.good,['type','tr','tf','err'].includes(s.mode),R.id)==='passed'){ (R.passed=R.passed||[]).push(s.les); toast('Lección aprobada: '+LES[s.les].n,'gold'); }
   const L=logDay(); if(o.good) L.o++; else L.b++;
   L.a=L.a||{}; const ar=areaOf(s); L.a[ar]=(L.a[ar]||0)+1;
   let wasNew=false, knew=false, fresh=false;
@@ -92,7 +92,7 @@ function answer(o){
     markShown(o.key);
     fresh=(!!s.probe||!!s.nw)&&!S.it[o.key];
     if(o.near&&!fresh) wasNew=!S.it[o.key], markNear(o.key);
-    else{ knew=!!(s.probe&&o.good&&s.t==='type'); wasNew=mark(o.key,o.good,{known:knew,first:fresh,typed:!!TYPED[s.t]&&!R.hinted&&!s.copy}); }
+    else{ knew=!!(s.probe&&o.good&&s.t==='type'); wasNew=mark(o.key,o.good,{known:knew,first:fresh,typed:((!!TYPED[s.t]&&s.mode!=='ord')||['type','tr','tf','err'].includes(s.mode))&&!R.hinted&&!s.copy,run:R.id,prac:!!R.prac}); }
     /* palabras nuevas seguidas que no sabías: las siguientes se presentan antes de preguntarlas */
     if(s.probe) R.pf=o.good?0:(R.pf||0)+1;
   }
@@ -304,7 +304,7 @@ RENDER.tiles=function(s,st){
   const p=s.p||{s:s.w.es,n:first(s.w.nl),x:null,t:''};
   if(s.w&&!s.x){ const other=pick(THEMES[s.w.th].w.filter(x=>x!==s.w&&isPhrase(x.nl))); const cand=other?tokens(first(other.nl)).filter(t=>!tokens(p.n).includes(t)):[]; s.x=cand.length?pick(cand):null; }
   const extra=s.p?p.x:s.x;
-  const card=qCard(s.hear?'Escucha y ordena':(s.p?PUZ[p.sub][0]:THEMES[s.w.th].n),s.hear?null:p.s,s.hear?'Ordena las piezas como lo oyes':null); st.appendChild(card);
+  const card=qCard(s.hear?'Escucha y ordena':(s.les?LES[s.les].n+' · ordena la frase':(s.p?PUZ[p.sub][0]:THEMES[s.w.th].n)),s.hear?null:p.s,s.hear?'Ordena las piezas como lo oyes':null); st.appendChild(card);
   if(s.hear){
     card.insertBefore(speakBtn(()=>p.n,false,0.9),card.lastChild);
     card.appendChild(H('button.linkbtn',{type:'button',text:'Más despacio',onclick:()=>say(p.n,0.65)}));
@@ -333,13 +333,13 @@ RENDER.tiles=function(s,st){
   const target=[p.n].concat(p.a||[]).map(norm);
   const finish=(good,give)=>{
     row.remove(); note.remove(); line.classList.add(good?'ok':'bad');
-    if(good&&tries===0&&s.p){ life('puzFirst'); ev({t:'puzFirst'}); }
+    if(good&&tries===0&&s.p&&!s.les){ life('puzFirst'); ev({t:'puzFirst'}); }
     const mine=chosen.map(c=>c.textContent).join(' ');
     answer({good,xp:tries===0?12:6,key:s.key,cat:s.cat,miss:[p.n,p.s],type:'tiles',listen:!!s.hear});
     autoSay(p.n,0.9);
     showFb({kind:good?'ok':'bad',title:good?(tries===0?'Perfecto a la primera':'Correcto'):(give?'La frase':'Así va'),sol:p.n,
-      note:s.hear?p.s:'',extra:p.t?'Regla: '+p.t:'',speak:p.n,auto:good&&!p.t&&!s.hear?1500:false,
-      flag:(!good&&!give&&s.p&&mine)?{k:s.key,ans:mine,q:p.n,miss:p.n}:null});
+      note:s.hear?p.s:'',extra:p.t?(s.les?'':'Regla: ')+p.t:'',speak:p.n,auto:good&&!p.t&&!s.hear?1500:false,
+      flag:(!good&&!give&&s.p&&!s.les&&mine)?{k:s.key,ans:mine,q:p.n,miss:p.n}:null});
   };
   const check=()=>{
     if(R.answered||!chosen.length) return;
@@ -723,7 +723,7 @@ RENDER.intro=function(s,st){
   const show=on=>{ hidden=!on; prompt.replaceChildren(on?nlNode(w.nl):H('span.veil',{text:'· · ·'})); };
   const done=()=>{
     if(R.answered) return; R.answered=true;
-    if(markSeen(w.k)){ R.news++; logDay().n++; R.newWords.push(w); ev({t:'new'}); }
+    if(markSeen(w.k)){ R.news++; logDay().n++; R.newWords.push(w); ev({t:'new'}); if(R.prac) S.it[w.k].pr=1; }
     else if(S.it[w.k]){ S.it[w.k].pd=T(); S.it[w.k].fc=0; S.it[w.k].l=0; save(); }   /* recordada: vuelve a empezar por elegirla */
     award(3); R.autoT=setTimeout(()=>{ if(R) advance(); },450);
   };
@@ -751,14 +751,15 @@ RENDER.intro=function(s,st){
 };
 
 /* ---------- gramática: la explicación de una lección y sus preguntas ---------- */
-function lessonCard(L,label){
+function lessonCard(L,label,full){
   return H('div.lescard',null,
     label?H('span.qlabel',{text:label}):null,
     H('h2.les-t',{text:L.n}),
     H('p.les-rule',{text:L.rule}),
     H('div.les-tab',null,H('div.les-row.head',null,H('span',{text:'En español'}),H('span',{text:'En neerlandés'})),L.tab.map(r=>H('div.les-row',null,H('span',{text:r[0]}),H('b',{text:r[1]})))),
-    (L.ex||[]).length?H('div.les-ex',null,L.ex.map(e=>H('div.ex',null,H('div',null,H('p.ex-nl',{text:e[0]}),H('p.ex-es',{text:e[1]})),speakBtn(e[0],true,0.9)))):null,
-    H('div.les-trap',null,H('b',{text:'Ojo, viniendo del español'}),H('p',{text:L.trap})));
+    (L.ex||[]).length?H('div.les-ex',null,(full?L.ex:L.ex.slice(0,3)).map(e=>H('div.ex',null,H('div',null,H('p.ex-nl',{text:e[0]}),H('p.ex-es',{text:e[1]})),speakBtn(e[0],true,0.9)))):null,
+    H('div.les-trap',null,H('b',{text:'Ojo, viniendo del español'}),H('p',{text:L.trap})),
+    full&&(L.more||[]).length?H('div.les-more',null,L.more.map(m=>H('div',null,H('h3',{text:m[0]}),H('p',{text:m[1]})))):null);
 }
 RENDER.lesson=function(s,st){
   const L=LES[s.id];
@@ -786,6 +787,69 @@ RENDER.lq=function(s,st){
     after(good,{kind:good?'ok':(near?'near':'bad'),title:good?'Correcto':(near?'Casi: era «'+g.a+'»':(given&&!typed?'No era «'+given+'», era «'+g.a+'»':'Era «'+g.a+'»')),sol:good?null:full,speak:spoken,
       note:[note0,why].filter(Boolean).join(' '),rule:good||L.rule===why?'':L.rule,ruleT:'La regla: '});
   };
+  /* ordenar la frase: con las piezas de la frase entera */
+  if(s.mode==='ord'){ st.innerHTML=''; s.p={n:g.full,s:g.es,a:[],t:g.why||L.short||''}; return RENDER.tiles(s,st); }
+  /* traducir del español, o transformar una frase: se escribe la frase entera */
+  if(s.mode==='tr'||s.mode==='tf'){
+    st.innerHTML='';
+    const isTf=s.mode==='tf', target=isTf?g.a:g.full, alts=isTf?g.alt:[g.full];
+    const c2=qCard(L.n+(isTf?' · transforma':' · tradúcela'),isTf?g.q:g.es,isTf?(g.es||null):'Empieza así: '+target.split(' ')[0]+' …'); st.appendChild(c2);
+    const ta=H('textarea.txt.sent',{rows:2,placeholder:'Escribe la frase entera',autocomplete:'off',autocapitalize:'sentences',spellcheck:'false'});
+    const chk=H('button.btn.solid',{type:'button',text:'Comprobar'}), skip=H('button.linkbtn',{type:'button',text:'No lo sé'});
+    const row=H('div.row',null,chk,skip); st.append(ta,row);
+    const words=x=>norm(x).replace(/[.,!?¿¡]/g,' ').split(/\s+/).filter(Boolean);
+    const submit=give=>{
+      if(R.answered) return;
+      if(!give&&!ta.value.trim()){ ta.focus(); return; }
+      const mine=words(ta.value).join(' ');
+      let good=!give&&alts.some(x=>words(x).join(' ')===mine), near=false, note='';
+      /* mismas palabras en otro orden: vale si el orden no es lo que se practica */
+      if(!good&&!give&&!L.order&&!isTf){ const sw=x=>words(x).slice().sort().join(' '); if(sw(target)===sw(ta.value)){ good=true; note='También vale. La frase del ejercicio era: '+target; } }
+      if(!good&&!give&&lev(mine,words(target).join(' '))<=2){ near=true; note='Casi: se te ha ido alguna letra.'; }
+      ta.readOnly=true; ta.classList.add(good?'f-ok':'f-bad'); row.remove();
+      c2.classList.add(good?'flash-ok':'flash-bad');
+      answer({good,near,xp:15,key:s.key,cat:s.cat,miss:[target,g.es||g.q],type:'gap'});
+      autoSay(target,0.9);
+      after(good,{kind:good?'ok':(near?'near':'bad'),title:good?'Correcto':(near?'Casi':'Así es'),sol:good&&!note?null:target,speak:target,
+        note:[note,g.why||L.short].filter(Boolean).join(' '),rule:good?'':L.rule,ruleT:'La regla: '});
+    };
+    chk.addEventListener('click',()=>submit(false)); skip.addEventListener('click',()=>submit(true));
+    R.key=e=>{ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); submit(false); } };
+    focusNow(ta);
+    return;
+  }
+  /* encontrar el error: la frase con una palabra mal; se toca la mala y se escribe la buena */
+  if(s.mode==='err'){
+    st.innerHTML='';
+    const wrong=s.wrong||(s.wrong=pick(g.o.filter(x=>/^\S+$/.test(x))));
+    const toks=g.q.replace(/\s*\([^)]*\)/g,'').split(' '), bi=toks.findIndex(t=>t.includes('___'));
+    const toks2=toks.map((t,i)=>i===bi?t.replace('___',wrong):t), wi=bi;
+    const c3=qCard(L.n+' · busca el error',null,'Toca la palabra que está mal y escríbela bien'); st.appendChild(c3);
+    const line=H('div.errline'); c3.appendChild(line);
+    let picked=-1;
+    const inp=textInput('La palabra buena'), chk=H('button.btn.solid',{type:'button',text:'Comprobar'}), fix=H('div.ansrow',null,inp,chk);
+    fix.hidden=true;
+    toks2.forEach((t,i)=>line.appendChild(H('button.errw',{type:'button',text:t,onclick:e=>{ if(R.answered) return; picked=i; [...line.children].forEach(c=>c.classList.toggle('on',c===e.currentTarget)); fix.hidden=false; focusNow(inp); }})));
+    const skip=H('button.linkbtn',{type:'button',text:'No lo veo'}), sr=H('div.row.center',null,skip);
+    st.append(fix,sr);
+    if(g.es) c3.appendChild(H('p.qsub',{text:g.es}));
+    const submit=give=>{
+      if(R.answered) return;
+      if(!give&&picked<0){ toast('Toca primero la palabra que está mal.'); return; }
+      if(!give&&!inp.value.trim()){ inp.focus(); return; }
+      const good=!give&&picked===wi&&norm(inp.value)===norm(g.a);
+      lockInput(inp); chk.disabled=true; sr.remove();
+      [...line.children].forEach((c,i)=>{ if(i===wi) c.classList.add('bad'); });
+      c3.classList.add(good?'flash-ok':'flash-bad');
+      answer({good,xp:14,key:s.key,cat:s.cat,miss:[g.full,g.es],type:'gap'});
+      autoSay(g.full,0.9);
+      after(good,{kind:good?'ok':'bad',title:good?'Bien visto':(!give&&picked!==wi?'El error estaba en «'+wrong+'»':'Era «'+g.a+'»'),sol:g.full,speak:g.full,
+        note:g.why||L.short||'',rule:good?'':L.rule,ruleT:'La regla: '});
+    };
+    chk.addEventListener('click',()=>submit(false)); skip.addEventListener('click',()=>submit(true));
+    R.key=e=>{ if(e.key==='Enter'){ e.preventDefault(); submit(false); } };
+    return;
+  }
   if(typed){
     const inp=textInput('Lo que falta…'), chk=H('button.btn.solid',{type:'button',text:'Comprobar'});
     st.appendChild(H('div.ansrow',null,inp,chk));
@@ -841,6 +905,7 @@ function endRun(quit){
     }
     /* la prueba de la semana: solo cuenta la primera */
     if(run.test){ const ws=weekStart(); S.tests=S.tests||{}; if(!S.tests[ws]) S.tests[ws]={s:run.ok,n:done,d:T()}; }
+    if(run.exam&&run.ok>=EXAM_OK){ S.gx=S.gx||{}; if(!S.gx[run.exam]) S.gx[run.exam]=T(); run.examOk=true; }
     ev({t:'session',mode:run.mode,acc:done?run.ok/done:0,n:done});
   }
   save(true); checkAch(true);
@@ -871,7 +936,12 @@ function showEnd(run,info){
   let nextLes=null;
   if(run.lesson&&info.completed){
     const ok=lesPassed(run.lesson); nextLes=ok?LKEYS[LKEYS.indexOf(run.lesson)+1]||null:null;
-    box.appendChild(H('p.endnote'+(ok?'.liga':''),{text:ok?run.ok+' de '+info.done+'. Lección aprobada.'+(nextLes?' La siguiente: '+LES[nextLes].n+'.':''):run.ok+' de '+info.done+'. Para aprobarla hacen falta 8 de 10: repítela, con frases distintas.'}));
+    const g=glPeek(run.lesson);
+    box.appendChild(H('p.endnote'+(ok?'.liga':''),{text:ok?run.ok+' de '+info.done+'. Lección aprobada.'+(nextLes?' La siguiente: '+LES[nextLes].n+'.':''):run.ok+' de '+info.done+'. Para aprobarla: 9 de las últimas 10 bien y al menos '+LES_TYPED+' escritas bien (llevas '+(g.tc||0)+'). Repítela: salen frases distintas.'}));
+  }
+  if(run.exam&&info.completed){
+    const nb=GBLOCKS[GBLOCKS.indexOf(run.exam)+1];
+    box.appendChild(H('p.endnote'+(run.examOk?'.liga':''),{text:run.examOk?run.ok+' de '+info.done+'. Examen aprobado: bloque '+run.exam+' terminado.'+(nb?' Se abre el bloque '+nb+'.':''):run.ok+' de '+info.done+'. Hacen falta '+EXAM_OK+'. Repasa las lecciones que más fallas y vuelve a intentarlo.'}));
   }
   if(run.mode==='daily'&&info.completed&&!S.day.done) box.appendChild(H('p.endnote',{text:'Ronda '+roundsToday()+' de '+ROUNDS+' hecha. Te queda '+(ROUNDS-roundsToday()===1?'una':ROUNDS-roundsToday())+' para cumplir hoy.'}));
   /* cómo vas en la liga */
@@ -889,7 +959,7 @@ function showEnd(run,info){
     box.appendChild(ms);
   }
   box.appendChild(H('div.endbtns',null,
-    run.test?null:H('button.btn.solid.big',{type:'button',text:nextLes?'Siguiente lección':(run.lesson?'Repetir la lección':(run.mode==='daily'&&!S.day.done?'Siguiente ronda':'Otra ronda')),onclick:()=>{ $('end').hidden=true; play(run.mode,nextLes||run.arg); }}),
+    run.test||run.examOk?null:H('button.btn.solid.big',{type:'button',text:nextLes?'Siguiente lección':(run.lesson?'Repetir la lección':(run.exam?'Repetir el examen':(run.mode==='daily'&&!S.day.done?'Siguiente ronda':'Otra ronda'))),onclick:()=>{ $('end').hidden=true; play(run.mode,nextLes||run.arg); }}),
     H('button.btn.big',{type:'button',text:'Volver al inicio',onclick:()=>{ leavePlay(); showTab('home'); }})));
   e.appendChild(box);
 }
