@@ -19,7 +19,7 @@ const vkey=v=>'v:'+v[0], ckey=c=>'c:'+c[1], wkey=w=>w.k;
 const wcat=w=>'w:'+w.th;
 const introStep=(w,again)=>({t:'intro',w,key:w.k,cat:wcat(w),again:!!again});
 const mcStep=(w,t)=>({t:t||'mc-es',w,key:w.k,cat:wcat(w)});
-const hearMc=w=>mcStep(w,voice?'mc-ear':'mc-nl');
+const hearMc=w=>mcStep(w,canHear(w.nl)?'mc-ear':'mc-nl');
 const typeStep=w=>({t:isPhrase(w.nl)?'tiles':'type',w,key:w.k,cat:wcat(w)});
 const verbStep=(v,copy)=>v&&({t:'verb',v,key:vkey(v),cat:verbCat(v),copy:!!copy});
 const countryStep=(c,copy)=>c&&({t:'country',c,key:ckey(c),cat:'countries',copy:!!copy});
@@ -29,15 +29,15 @@ const lessonStep=(id,again)=>({t:'lesson',id,key:null,again:!!again});
    con opciones o de oído, y de cuando en cuando escritas */
 function askStep(w){
   const k=w.k, it=S.it[k]||{}, l=wlevel(k), light=w.g==='expr'||w.g==='util';
-  if(l<2&&(it.lr===0||(it.r||0)<2)) return mcStep(w,Math.random()<0.5?'mc-es':(voice?'mc-ear':'mc-nl'));
+  if(l<2&&(it.lr===0||(it.r||0)<2)) return mcStep(w,Math.random()<0.5?'mc-es':(canHear(w.nl)?'mc-ear':'mc-nl'));
   if(light){
     /* para dominarlas hay que escribirlas: las que ya reconoces y aún no dominas se piden escritas más a menudo */
     if(it.td!==T()&&Math.random()<(isMastered(k)?0.2:0.55)) return typeStep(w);
-    return mcStep(w,voice&&Math.random()<0.6?'mc-ear':(Math.random()<0.5?'mc-es':'mc-nl'));
+    return mcStep(w,canHear(w.nl)&&Math.random()<0.6?'mc-ear':(Math.random()<0.5?'mc-es':'mc-nl'));
   }
-  if(isMastered(k)&&Math.random()<0.25) return mcStep(w,voice&&Math.random()<0.5?'mc-ear':'mc-es');
+  if(isMastered(k)&&Math.random()<0.25) return mcStep(w,canHear(w.nl)&&Math.random()<0.5?'mc-ear':'mc-es');
   if(isPhrase(w.nl)) return typeStep(w);
-  if(voice&&Math.random()<0.3) return {t:'ear',w,key:k,cat:wcat(w)};
+  if(canHear(w.nl)&&Math.random()<0.3) return {t:'ear',w,key:k,cat:wcat(w)};
   return typeStep(w);
 }
 const wordStep=(w,force)=>force?{t:force,w,key:w.k,cat:wcat(w)}:askStep(w);
@@ -131,7 +131,7 @@ function reviewUnit(w){ return needPresent(w.k)?[introStep(w,true),mcStep(w,'mc-
 const U=(cat,sec,steps,fu)=>({cat,sec,steps:steps.filter(Boolean),fu:fu||[]});
 const F=(a,b,steps)=>({g:[a,b],steps:steps.filter(Boolean)});
 function wordNew(w,extra){
-  const last=voice&&!isPhrase(w.nl)&&Math.random()<0.5?{t:'ear',w,key:w.k,cat:wcat(w)}:typeStep(w);
+  const last=canHear(w.nl)&&!isPhrase(w.nl)&&Math.random()<0.5?{t:'ear',w,key:w.k,cat:wcat(w)}:typeStep(w);
   const fu=[F(5,10,[mcStep(w,'mc-es')])];
   if(extra) fu.push(F(4,7,[hearMc(w)]));
   fu.push(F(5,9,[last]));

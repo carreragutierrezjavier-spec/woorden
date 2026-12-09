@@ -358,12 +358,18 @@ function onVoices(){ const top=sheetStack[sheetStack.length-1]; if(top&&top.buil
 function sheetSettings(b){
   /* voz */
   b.appendChild(H('h2.sec',{text:'Voz'}));
+  if(AUK.size){
+    b.appendChild(H('div.setcol',null,H('label.chk',null,H('input',{type:'checkbox',checked:S.opt.nat!==false||null,onchange:e=>{ S.opt.nat=e.target.checked; save(); }}),' Voces naturales: tres voces grabadas que se van turnando')));
+    b.appendChild(H('div.row',null,H('button.btn.sm',{type:'button',text:'Probar',onclick:()=>say('Goedemorgen! Ik ga elke dag met de fiets naar mijn werk.',1)})));
+    b.appendChild(H('p.setnote',{text:'Cada frase se descarga la primera vez que suena. Sin conexión, o en las palabras que añades tú, lee la voz del móvil.'}));
+    b.appendChild(H('h3.sheeth',{text:'Voz del móvil'}));
+  }
   if(!window.speechSynthesis) b.appendChild(H('p.sheetnote.warn',{text:'Este navegador no puede leer en voz alta.'}));
   else if(!voices.length) b.appendChild(H('p.sheetnote.warn',{text:'No hay voz neerlandesa en este dispositivo. iPhone: Ajustes › Accesibilidad › Contenido hablado › Voces › Neerlandés (descarga una de calidad «mejorada»). Android: Ajustes › Idiomas › Salida de texto a voz › instalar neerlandés.'}));
   else{
     const sel=H('select',{'aria-label':'Voz neerlandesa'},voices.map((v,i)=>H('option',{value:i,text:v.name.replace(/Microsoft |Google /,'')+' ('+(v.lang||'').replace('_','-')+')',selected:v===voice||null})));
-    sel.addEventListener('change',()=>{ voice=voices[sel.value]; S.opt.vname=voice.name; save(); say('Hallo! Zo klinkt deze stem.',1); });
-    b.appendChild(H('div.setrow',null,sel,H('button.btn.sm',{type:'button',text:'Probar',onclick:()=>say('Goedemorgen! Ik ga elke dag met de fiets naar mijn werk.',1)})));
+    sel.addEventListener('change',()=>{ voice=voices[sel.value]; S.opt.vname=voice.name; save(); hush(); sayTTS('Hallo! Zo klinkt deze stem.',1); });
+    b.appendChild(H('div.setrow',null,sel,H('button.btn.sm',{type:'button',text:'Probar',onclick:()=>{ hush(); sayTTS('Goedemorgen! Ik ga elke dag met de fiets naar mijn werk.',1); }})));
     b.appendChild(H('p.setnote',{text:'Si hay varias, prueba cuál suena más natural: las que ponen «mejorada», «premium» o «natural» son las buenas.'}));
   }
   b.appendChild(H('p.setnote',{text:'¿Se entiende mal? En el iPhone: Ajustes › Accesibilidad › Contenido leído › Voces › Neerlandés, y descarga «Xander (mejorada)» o «Claire (mejorada)». Luego elígela aquí.'}));

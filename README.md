@@ -4,6 +4,15 @@ Neerlandés para hispanohablantes. App web instalable (funciona sin conexión).
 
 **Abrirla:** https://carreragutierrezjavier-spec.github.io/woorden/
 
+## Voces grabadas (diciembre de 2026)
+
+- Tres voces neuronales neerlandesas (Piper: dii, pim y ronnie) leen todo lo que la app dice en voz alta, turnándose (`say` y `playNat` en `js/core.js`).
+  Los audios están en `audio/1`, `audio/2` y `audio/3`, con el nombre `sayKey(texto)`; `js/audio-keys.js` dice cuáles existen. Lo que no está grabado
+  (palabras añadidas por el jugador, frases generadas al azar) y lo que no se puede descargar lo lee la voz del móvil. Ajustes › Voz › «Voces naturales».
+- El modo sin conexión guarda cada audio la primera vez que suena (caché `woorden-audio`, que no se borra al cambiar de versión).
+- Para grabar contenido nuevo: `node tools/audio-texts.js textos.json` y `python3 tools/make-audio.py textos.json carpeta_de_modelos`
+  (solo graba lo que falta y reescribe `js/audio-keys.js`); luego `python3 tools/build.py`.
+
 ## Versión 7.1 (diciembre de 2026): por niveles
 
 - **Niveles cerrados** (`TRACKS`, `trackLevel` en `js/plan.js`; listas en `js/content/zz-order.js`): palabras (8 niveles), verbos (4: los 77

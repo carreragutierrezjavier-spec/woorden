@@ -210,6 +210,8 @@ function genNouns(){
     const m=w.nl.match(/^(de|het) ([a-zë’]+)$/); if(!m) return;
     const es=w.es.split(',')[0].replace(/\s*\([^)]*\)\s*/g,' ').trim(), e=es.match(/^(el|la) (.+)$/);
     if(!e||/^(el|la) (a|á|ha|há)/.test(es)||/\(plural\)/.test(w.es)) return;
+    /* plurales en neerlandés aunque en español sean singular (la ropa = de kleren): darían «die kleren is» */
+    if(/^(kleren|hersenen|hersens|ouders|grootouders|boodschappen|mensen|spullen)$/.test(m[2])) return;
     GNOUNS.push({w,art:m[1],noun:m[2],esN:e[2],fem:e[1]==='la',th});
   }); });
   return GNOUNS;

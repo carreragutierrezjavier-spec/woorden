@@ -12,7 +12,7 @@ with open('js/contenido.js','w',encoding='utf-8') as out:
     out.write('/* Generado por tools/build.py a partir de js/content/*.js. No editar aquí. */\n')
     for f in content:
         out.write('\n/* ---- '+f+' ---- */\n'+open(f,encoding='utf-8').read().rstrip()+'\n')
-order=['js/data-base.js','js/data-more.js','js/data-grammar.js','js/contenido.js','js/data-build.js','js/core.js','js/game.js','js/play.js','js/plan.js','js/net.js','js/notes.js','js/ui.js']
+order=['js/data-base.js','js/data-more.js','js/data-grammar.js','js/contenido.js','js/data-build.js','js/audio-keys.js','js/core.js','js/game.js','js/play.js','js/plan.js','js/net.js','js/notes.js','js/ui.js']
 for f in order: assert os.path.exists(f), f
 idx=open('index.html').read()
 tags='\n'.join('<script src="%s?v=%d"></script>'%(f,v) for f in order)

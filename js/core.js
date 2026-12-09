@@ -407,16 +407,71 @@ if(window.speechSynthesis){
   setTimeout(loadVoices,600); setTimeout(loadVoices,2000);
 }
 let lastU=null, lastSaid={t:'',at:0};
+/* el texto que se lee: la primera forma, sin paréntesis ni puntos suspensivos */
+const sayText=t=>first(String(t==null?'':t)).replace(/\([^)]*\)/g,'').replace(/…/g,'').replace(/\s+/g,' ').trim();
+/* nombre del audio grabado de cada texto (FNV-1a de 32 bits del texto en minúsculas); lo usa también tools/audio-texts.js */
+function sayKey(t){ const s=String(t).toLowerCase(); let h=0x811c9dc5; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,0x01000193)>>>0; } return ('0000000'+h.toString(16)).slice(-8); }
+
+/* voces naturales: tres voces grabadas (audio/1, audio/2, audio/3) que se van turnando.
+   js/audio-keys.js dice qué textos están grabados; lo demás (y lo que no se puede descargar) lo lee la voz del móvil */
+const AUK=new Set();
+if(typeof AUDIO_KEYS==='string') for(let i=0;i+8<=AUDIO_KEYS.length;i+=8) AUK.add(AUDIO_KEYS.substr(i,8));
+const natOn=()=>S.opt.nat!==false&&AUK.size>0;
+const hasClip=t=>AUK.has(sayKey(sayText(t)));
+/* se puede preguntar de oído si hay voz del móvil o si esa palabra está grabada */
+const canHear=t=>!!voice||(natOn()&&(t==null||hasClip(t)));
+let AU=null, auTok=0, auTurn=0, auLastV=1;
+const AUB=new Map();
+const AU_SILENT='data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//NwwAAAAAAAAAAAAEluZm8AAAAPAAAABAAAAlgAenp6enp6enp6enp6enp6enp6enp6enp6pqampqampqampqampqampqampqampqamptPT09PT09PT09PT09PT09PT09PT09PT09P/////////////////////////////////AAAAAExhdmM2MC4zMQAAAAAAAAAAAAAAACQCcQAAAAAAAAJY+/rsqgAAAAAAAAAAAAAAAAD/80DEAAAAA0gAAAAATEFNRTMuMTAwVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsRbAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV';
+function auEl(){
+  if(!AU){ AU=new Audio(); AU.preload='auto'; try{ AU.preservesPitch=true; AU.webkitPreservesPitch=true; AU.mozPreservesPitch=true; }catch(e){} }
+  return AU;
+}
+/* en el iPhone el audio solo puede sonar solo si antes ha sonado con un toque: el primer toque suena en silencio */
+function auUnlock(){
+  document.removeEventListener('pointerdown',auUnlock,true); document.removeEventListener('keydown',auUnlock,true);
+  try{ const a=auEl(); if(!a.src){ a.src=AU_SILENT; const p=a.play(); if(p&&p.catch) p.catch(()=>{}); } }catch(e){}
+}
+document.addEventListener('pointerdown',auUnlock,true); document.addEventListener('keydown',auUnlock,true);
+/* cada audio se descarga una vez (y el modo sin conexión lo guarda); aquí quedan los últimos 80 listos para sonar */
+async function auBlob(url){
+  if(AUB.has(url)) return AUB.get(url);
+  const r=await fetch(url); if(!r.ok) throw new Error('audio '+r.status);
+  const u=URL.createObjectURL(await r.blob());
+  AUB.set(url,u);
+  if(AUB.size>80){ const [k,v]=AUB.entries().next().value; AUB.delete(k); try{ URL.revokeObjectURL(v); }catch(e){} }
+  return u;
+}
+function playNat(t,k,rate,again){
+  const v=again?auLastV:(auTurn++%3)+1; auLastV=v;
+  const tok=++auTok, url='audio/'+v+'/'+k+'.mp3';
+  /* misma velocidad que la voz del móvil: «Normal» y 0,9 suenan tal cual se grabaron; al repetir, más despacio */
+  const pr=Math.max(0.5,Math.min(1.6,(rate||1)/0.9*(S.opt.rate||0.8)/0.8*(again?0.75:1)));
+  auBlob(url).then(u=>{
+    if(tok!==auTok) return;
+    const a=auEl(); try{ a.pause(); }catch(e){}
+    a.src=u; a.defaultPlaybackRate=pr; a.playbackRate=pr;
+    const p=a.play();
+    if(p&&p.catch) p.catch(e=>{ if(tok===auTok&&!(e&&e.name==='AbortError')) sayTTS(t,rate,again); });
+  }).catch(()=>{ if(tok===auTok) sayTTS(t,rate,again); });
+}
 function say(text,rate){
-  if(!window.speechSynthesis||!text) return;
+  const t=sayText(text); if(!t) return;
+  /* si tocas el mismo altavoz dos veces seguidas, la segunda va más despacio */
+  const now=Date.now(), again=lastSaid.t===t&&now-lastSaid.at<6000;
+  lastSaid={t,at:again?0:now};
+  const k=sayKey(t);
+  if(natOn()&&AUK.has(k)){ try{ window.speechSynthesis&&speechSynthesis.cancel(); }catch(e){} playNat(t,k,rate,again); return; }
+  auTok++; try{ AU&&AU.pause(); }catch(e){}
+  sayTTS(t,rate,again);
+}
+/* la voz del móvil */
+function sayTTS(t,rate,again){
+  if(!window.speechSynthesis||!t) return;
   try{
-    const clean_=first(text).replace(/\([^)]*\)/g,'').replace(/…/g,'').trim();
-    const u=new SpeechSynthesisUtterance(clean_);
+    const u=new SpeechSynthesisUtterance(t);
     u.lang=voice?(voice.lang||'nl-NL').replace('_','-'):'nl-NL';
     if(voice) u.voice=voice;
-    /* si tocas el mismo altavoz dos veces seguidas, la segunda va más despacio */
-    const now=Date.now(), again=lastSaid.t===clean_&&now-lastSaid.at<6000;
-    lastSaid={t:clean_,at:again?0:now};
     u.rate=(rate||1)*(S.opt.rate||0.8)*(again?0.7:1);
     lastU=u;                       /* evita que el navegador lo descarte a medias */
     const go=()=>{ try{ speechSynthesis.resume(); speechSynthesis.speak(u); }catch(e){} };
@@ -425,7 +480,7 @@ function say(text,rate){
   }catch(e){}
 }
 const autoSay=(text,rate)=>{ if(S.opt.voice) say(text,rate); };
-function hush(){ try{ window.speechSynthesis&&speechSynthesis.cancel(); }catch(e){} }
+function hush(){ auTok++; try{ AU&&AU.pause(); }catch(e){} try{ window.speechSynthesis&&speechSynthesis.cancel(); }catch(e){} }
 const SPK='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 10v4h4l5 4V6L7 10H3zm13.5 2a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a6.8 6.8 0 0 1 0 13.4v2.1a8.9 8.9 0 0 0 0-17.6z"/></svg>';
 function speakBtn(text,small,rate){
   return H('button.speak'+(small?'.sm':''),{type:'button','aria-label':'Escuchar',html:SPK,
